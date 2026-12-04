@@ -18,7 +18,7 @@ const EVENING=[[1.5,'sleep'],[8.5,'eat'],[10,'work']];
 const L={ human:{scale:1}, halfling:{scale:0.68}, gnome:{scale:0.66}, dwarf:{scale:0.8,wide:1.18}, halforc:{scale:1.08,wide:1.1}, halfelf:{scale:0.98,ears:true}, wolf:{scale:1.08,wolf:true} };
 const DEFS=[
  {id:'oswin', name:'Warden Oswin Hale', short:'Oswin', role:'Guild Hall steward', home:'guild', race:'human', look:{skin:'#e0b48c',hair:'#8a8a8a',shirt:'#2f4a7a',pants:'#3a3028',beard:'#8a8a8a'}, voice:{pitch:0.85,rate:0.95},
-  sched:DAYWORK, spots:{work:[[0,-6.5],[3,-6]],eat:[-10.2,13.4],sleep:[0.4,-11.2]}, bed:true,
+  sched:DAYWORK, spots:{work:[[6,-9],[8,-7]],eat:[-10.2,13.4],sleep:[0.4,-11.2]}, bed:true,
   P:{traits:'formal, dutiful, dry humor', greet:['Well met. I am Oswin Hale, warden of this Guild Hall. I keep the ledgers and the peace.'], again:['Ah, {name}. Back again — visit {visits} by my ledger.','{name}. The hall is in order. How can I help?'],
    bye:['Mind the fence on your way.','Go well, {name}.'], self:['Warden of the Guild Hall. I keep the ledger of every job, every visitor and every coin. Mori keeps the town; I keep count.'],
    work:['Ledgers, mostly. Mori builds, I write it down, and the Guild remembers.'], place:['This is the Guild — the planet\'s starting point. Hall, forge, bench, the Retired Bard, and the Undercroft below.'],
@@ -102,7 +102,7 @@ const DEFS=[
    rumor:['Brakka thinks the Dragon\'s Forge is the best forge on the planet. It\'s second best.','The goblin at your Guild, Grizzik? Decent rivets. Don\'t tell him I said so.'],
    food:['Meat and dark bread. Anything else is decoration.'], sleepy:'Hrmph. Woke me. Talk.', thanks:['Aye.'], compliment:['I know.'], unknown:['Don\'t know. Don\'t care. Ask me about steel.'],
    mori:'Your Mori lifts mountains. I lift hammers. We understand each other.', delroth:'He paid for this anvil. He never asks for anything back except good work.', blight:'The blight rots leather and rusts nails. I keep making more.',
-   topics:{'shield|steel|forge|armor|weapon':['A Heavy Steel Shield is 3 ore and 1 timber at your goblin\'s forge. Bring me one and I\'ll send it to the wall.']}}},
+   topics:{'shield|steel|forge|armor|weapon':['A Heavy Steel Shield is 3 iron ore and 1 timber at your goblin\'s forge. Clay will not do. Bring me one and I\'ll send it to the wall.']}}},
  {id:'brakka', name:'Brakka Coalgrin', short:'Brakka', role:'goblin armor smith', home:'haven', existing:'brakka', race:'goblin', voice:{pitch:1.3,rate:1.1}, merchant:true, shop:'brakka', faction:'haven',
   sched:DAYWORK, spots:{work:[{a:'brakka0',dx:0,dz:0}],eat:{a:'A',dx:4,dz:5},sleep:{a:'forge',dx:-7,dz:-2}},
   P:{traits:'gruff humor, "the rules of the shopkeeper"', greet:['Brakka Coalgrin. Goblin Armor Smith of the Dragon\'s Forge. Rules of the shopkeeper: you break it, it\'s yours.'], again:['{name}! Back for steel or back for trouble?','You again. Visit {visits}. Brakka\'s counting, because Brakka counts everything.'],
@@ -165,7 +165,7 @@ function npcReply(npc, text, state){ const P=npc.P, m=Object.assign({met:0,talks
   (state.chain||[]).forEach(q=>{ if(P.chain&&P.chain[q]) { say(P.chain[q]); out.intent='chain'; } });
   const ready=state.ready||[], active=state.active||[];
   const roomTalk=/\b(cleared (?:a |the )?(?:room|undercroft)|clear(?:ed)? (?:a |the )?room|swept|every foe)\b/.test(t);
-  const askTurn=/\b(turn in|i'?m done|finished the quest|brought it|here you go|here it is)\b/.test(t);
+  const askTurn=turnPhrase(t);
   const doneWith=(state.world&&state.world.doneWith)||[];
   if(ready.length&&(askTurn||roomTalk||(has('yes')&&m.pendingTurnIn===ready[0].id))){ intent('turnIn'); delete m.pendingTurnIn; out.actions.push({type:'turnIn', id:ready[0].id}); say(ready[0].thanks); return out; }
   if(!ready.length&&(askTurn||roomTalk)){ intent('quest');
@@ -248,8 +248,9 @@ function hour(){ return (X.S().clock||0)/X.DAY*24; }
 function spawn(d, g, A, F, root, existing){ const n={d, g, spots:resolve(d,A,F), x:0, z:0, yaw:0, act:'work', walking:false, existing:!!existing, F};
   const h=hour(), a=phaseAt(d,h), sp=target(n,a,h); n.x=sp.x; n.z=sp.z; n.act=a; place(n,0); if(root&&!existing) root.add(g); live.push(n); return n; }
 function target(n,a,h){ if(a==='work'){ const w=n.spots.work; return w[Math.floor(h/1.5)%w.length]; } return n.spots[a]||n.spots.work[0]; }
-function place(n,t){ const y=X.hAt(n.x,n.z), g=n.g; if(!g) return; const bunk=n.act==='sleep'&&!n.walking&&n.d.id!=='grizzik'; const sit=n.act==='eat'&&!n.walking;
-  g.position.set(n.x, y+(n.walking?Math.abs(Math.sin(t*7))*0.05:0)+(bunk?0.42:0)-(sit?0.12:0), n.z); g.rotation.set(0, n.yaw, 0);
+function turnPhrase(t){ return /\b(turn in|i'?m done|finished the quest|brought it|here you go|here it is|here is your|here'?s your|brought you|i (?:have|brought) the|your shield|the shield)\b/.test(String(t||'').toLowerCase()); }
+function place(n,t){ const y=X.hAt(n.x,n.z), g=n.g; if(!g) return; const bunk=n.act==='sleep'&&!n.walking&&n.d.id!=='grizzik'; const lay=bunk&&n.d.bed; const sit=n.act==='eat'&&!n.walking;
+  g.position.set(n.x, y+(n.walking?Math.abs(Math.sin(t*7))*0.05:0)+(lay?0.62:bunk?0.42:0)-(sit?0.12:0), n.z); g.rotation.set(0, n.yaw, lay?Math.PI/2:0);
   if(g.userData.label){ const p=X.player.pos; g.userData.label.visible=Math.hypot(p.x-n.x,p.z-n.z)<16; } }
 function buildGuild(){ guildGrp=new T.Group(); guildGrp.name='npcs_guild'; X.scene.add(guildGrp); const st=X.STATIONS; const A={A:{x:0,z:0}};
   DEFS.filter(d=>d.home==='guild'||d.home==='bard').forEach(d=>{ if(d.existing==='grizzik'){ spawn(d,null,{A:{x:0,z:0}},null,null,true); return; } spawn(d, makeBody(d), A, null, guildGrp); if(d.bed){ const s=d.spots.sleep; const bed=new T.Mesh(new T.BoxGeometry(1.4,0.28,0.7), new T.MeshLambertMaterial({color:'#6a4428'})); bed.position.set(s[0], 0.2, s[1]); bed.name='bunk-'+d.id; guildGrp.add(bed); } }); }
@@ -274,6 +275,6 @@ function nearest(r){ const p=X.player.pos; let best=null, bd=r||3.2; live.forEac
 function targets(){ const out=[]; if(!X||X.mode()!=='world') return out; live.forEach(n=>{ if(!present(n)||n.d.id==='brakka') return; /* Brakka keeps her shop target (demonclan); 💬 Talk or the shop's Talk button opens her chat */ const asleep=phaseAt(n.d,hour())==='sleep'&&n.d.id!=='grizzik';
   out.push({get x(){ return posOf(n).x; }, get z(){ return posOf(n).z; }, r:2.4, npc:n.d.id, label:'💬 Talk to '+n.d.name+' · '+n.d.role+(asleep?' (asleep)':''), act:()=>X.openNpc(n.d.id)}); }); return out; }
 function counts(){ const by={guild:0,bard:0,clan:0,haven:0}; DEFS.forEach(d=>by[d.home]++); return {total:DEFS.length, by, live:live.length}; }
-window.NPCS={ DEFS, init(o){ X=o; vmat=new T.MeshLambertMaterial({vertexColors:true}); buildGuild(); }, siteHook, update, targets, nearest, byId, liveOf, present, posOf, phaseAt:(id,h)=>phaseAt(BYID[id],h==null?hour():h), hour, counts,
+window.NPCS={ DEFS, turnPhrase, init(o){ X=o; vmat=new T.MeshLambertMaterial({vertexColors:true}); buildGuild(); }, siteHook, update, targets, nearest, byId, liveOf, present, posOf, phaseAt:(id,h)=>phaseAt(BYID[id],h==null?hour():h), hour, counts,
   npcReply:(npc,text,state)=>brain(npc,text,state), scriptedReply:npcReply, setBrain(fn){ brain=typeof fn==='function'?fn:npcReply; }, get live(){ return live; }, RX };
 })();

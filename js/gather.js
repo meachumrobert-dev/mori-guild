@@ -317,8 +317,9 @@ function suggest(){ if(!X||X.mode()!=='world'||!nodes.length) return null; const
 /* ---------- crafting hooks: reagents as required/optional components ---------- */
 function count(key){ const s=X.S(); if(key.startsWith('r:')) return s.reag[key.slice(2)]||0; if(key.startsWith('f:')){ const f=key.slice(2); let n=0; for(const id in s.reag) if(R[id]&&R[id].fam===f) n+=s.reag[id]; return n; } return 0; }
 function stand(k){ let n=0; const s=X.S(); for(const id in s.reag){ const r=R[id]; if(r&&famGeneric[r.fam]===k) n+=s.reag[id]; } return n; } // reagents that can stand in for a generic counter
-function spendKey(key,n){ const s=X.S(); if(key.startsWith('r:')){ s.reag[key.slice(2)]-=n; return; } const f=key.startsWith('f:')?key.slice(2):null;
-  const ids=Object.keys(s.reag).filter(id=>R[id]&&(f?R[id].fam===f:famGeneric[R[id].fam]===key)).sort((a,b)=>R[a].tier-R[b].tier); for(const id of ids){ const t=Math.min(n,s.reag[id]); s.reag[id]-=t; n-=t; if(!n) break; } }
+const IRON={iron_ore:1, bog_iron_ore:1};
+function spendKey(key,n){ const s=X.S(); if(!s.reag) s.reag={}; if(key.startsWith('r:')){ s.reag[key.slice(2)]-=n; return; } const f=key.startsWith('f:')?key.slice(2):null;
+  const ids=Object.keys(s.reag).filter(id=>R[id]&&(key==='iron'?IRON[id]:(f?R[id].fam===f:famGeneric[R[id].fam]===key))).sort((a,b)=>R[a].tier-R[b].tier); for(const id of ids){ const t=Math.min(n,s.reag[id]||0); s.reag[id]-=t; n-=t; if(!n) break; } }
 function clean(){ const s=X.S(); for(const id in s.reag) if(!(s.reag[id]>0)) delete s.reag[id]; }
 function weight(){ const s=X.S(); let w=0; for(const id in s.reag) if(R[id]) w+=s.reag[id]*R[id].wt; return Math.round(w*10)/10; }
 function bagHTML(){ const s=X.S(); const ids=Object.keys(s.reag).filter(id=>s.reag[id]>0&&R[id]).sort((a,b)=>R[b].tier-R[a].tier||R[a].fam.localeCompare(R[b].fam));

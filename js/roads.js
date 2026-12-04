@@ -116,21 +116,35 @@ function build(segs, heightAt, opt){
     const id=opt.id?opt.id(seg,i):('road-'+i);
     const rib=ribbon(laid.points, opt);
     meshes.push({id, kind:'ribbon', seg, points:laid.points, pos:rib.pos, nor:rib.nor, col:rib.col, idx:rib.idx, material:rib.material});
-    let run=null;
-    const flush=()=>{
-      if(!run||run.n<2){ run=null; return; }
+    const flush=(run, closed)=>{
+      if(!run) return;
+      const span=Math.hypot(run.x1-run.x0, run.z1-run.z0);
+      if(span<3) return;
+      if(!closed&&span>36) return;
+      if(span>120) return;
       const yaw=Math.atan2(run.x1-run.x0, run.z1-run.z0);
-      const b={id:'br-'+id+'-'+bridges.length, kind:'bridge', mesh:true, road:id, x:run.x, z:run.z, y:run.y, span:Math.max(6, run.n*(opt.step||24)), r:8, yaw, tech:opt.tech|0, style:bridgeStyle(opt.tech|0)};
+      const troll=(bridges.length%4)===3;
+      const style=troll?'plank':bridgeStyle(opt.tech|0);
+      const b={id:'br-'+id+'-'+bridges.length, kind:'bridge', mesh:true, road:id,
+        x:(run.x0+run.x1)/2, z:(run.z0+run.z1)/2, y:Math.max(run.y0, run.y1),
+        span:span+2.4, r:Math.max(3, span*0.35), yaw, tech:opt.tech|0, style, troll,
+        x0:run.x0, z0:run.z0, x1:run.x1, z1:run.z1};
       bridges.push(b);
       meshes.push(b);
-      run=null;
     };
-    laid.points.forEach(p=>{
-      if(!p.bridge){ flush(); return; }
-      if(!run) run={x:p.x,z:p.z,y:p.y,n:1,x0:p.x,z0:p.z,x1:p.x,z1:p.z};
-      else { run.x=(run.x*run.n+p.x)/(run.n+1); run.z=(run.z*run.n+p.z)/(run.n+1); run.y=Math.max(run.y,p.y); run.n++; run.x1=p.x; run.z1=p.z; }
+    let run=null;
+    laid.points.forEach((p,pi)=>{
+      if(p.bridge){
+        if(!run){
+          const prev=pi?laid.points[pi-1]:p;
+          run={x0:prev.x, z0:prev.z, y0:prev.y, x1:p.x, z1:p.z, y1:p.y};
+        } else { run.x1=p.x; run.z1=p.z; run.y1=Math.max(run.y1, p.y); }
+      } else if(run){
+        run.x1=p.x; run.z1=p.z; run.y1=p.y;
+        flush(run, true); run=null;
+      }
     });
-    flush();
+    if(run) flush(run, false);
   });
   return {meshes, bridges};
 }
@@ -180,7 +194,16 @@ function bridgeGeom(b){
   const span=Math.max(4, b.span||8), w=b.width||HALF*2;
   const pos=[], idx=[];
   pushBox(pos, idx, 0, 0, 0, w, 0.16, span);
-  if(style==='arch'){
+  if(style==='plank'){
+    pushBox(pos, idx, 0, 0.05, 0, w*0.72, 0.1, span);
+    for(let i=0;i<4;i++){
+      const z=-span/2+span*(i+0.5)/4;
+      pushBox(pos, idx, -w*0.32, -0.35, z, 0.12, 0.7, 0.12);
+      pushBox(pos, idx, w*0.32, -0.35, z, 0.12, 0.7, 0.12);
+    }
+    const rise=Math.min(1.1, span*0.16);
+    pushBox(pos, idx, 0, rise*0.2, 0, w*0.4, 0.16, span*0.55);
+  } else if(style==='arch'){
     const rise=Math.min(2.4, span*0.28), n=6;
     for(let i=0;i<n;i++){
       const t=(i+0.5)/n, z=-span/2+t*span, arch=Math.sin(Math.PI*t)*rise;

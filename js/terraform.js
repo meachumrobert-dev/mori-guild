@@ -157,7 +157,7 @@ function plan(kind,px,pz,yaw,spot){ if(!cur) return {err:'This region is not loa
   if(cur.feats.length>=CAP.feats) return {err:'This region already holds '+CAP.feats+' of my works (the per-region budget).'};
   if(kind==='grove'&&cur.trees.length>=CAP.trees) return {err:'This region has reached its tree cap ('+CAP.trees+').'};
   if(kind==='meadow'&&cur.flowers.length>=CAP.flowers) return {err:'This region has reached its flower cap ('+CAP.flowers+').'};
-  const s=spot||pickSpot(kind,px,pz,yaw); if(!s) return {err:'I could not find a clear spot for that near you (I keep away from towns, roads, sites and the sea).'};
+  if(!s) return {err:'I could not find a clear spot near you. Walk about '+(F.stage>=4?150:115)+' m out from the '+(F.stage>=4?'city-state':'village')+' (I keep clear of towns, roads, and the sea).'};
   const K=KINDS[kind], P={kind, x:s.x, z:s.z, r:RAD[kind], i:0, steps:kind==='grove'||kind==='meadow'?0:40, t:0, dur:K.dur, cells:new Map(), trees:[], flowers:[], seed:Math.floor(Math.random()*1e6)};
   const rr=(n)=>hash(P.seed+n), h0=SW.heightAt(s.x,s.z);
   const each=(R,fn)=>{ const i0=Math.floor((s.x-R)/CELL), i1=Math.ceil((s.x+R)/CELL), j0=Math.floor((s.z-R)/CELL), j1=Math.ceil((s.z+R)/CELL);

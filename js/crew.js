@@ -189,8 +189,10 @@ function tick(mates, ctx){
       else { mate.x=beforeX; mate.z=beforeZ; }
     }
     const movedNow=Math.hypot(mate.x-beforeX, mate.z-beforeZ);
-    mate.stuck=movedNow<0.02?(mate.stuck||0)+dt:0;
-    if(ctx.player&&shouldRegroup(Math.hypot(mate.x-ctx.player.x, mate.z-ctx.player.z), mate.stuck)){
+    const inch=ctx.walk?0.22:0.02;
+    mate.stuck=movedNow<inch?(mate.stuck||0)+dt:0;
+    const stuckSeen=ctx.walk?(mate.stuck||0)*(STUCK/1.6):(mate.stuck||0);
+    if(ctx.player&&shouldRegroup(Math.hypot(mate.x-ctx.player.x, mate.z-ctx.player.z), stuckSeen)){
       const off=[[-1.2,1.4],[0.2,1.8],[1.2,1.4]][i%3];
       mate.x=ctx.player.x+off[0]; mate.z=ctx.player.z+off[1]; mate.stuck=0; mate.regrouped=true;
       events.push({type:'regroup', mate:mate.name, x:mate.x, z:mate.z});
@@ -216,13 +218,18 @@ function tick(mates, ctx){
         mate.healCd=role.healCd;
         events.push({type:'heal', mate:mate.name, who:low.id, n:role.heal, at:{x:low.x||0,z:low.z||0}});
       }
+      (ctx.allies||[]).forEach(a=>{
+        if(!a||!a.bless) return;
+        if(Math.hypot((a.x||0)-mate.x,(a.z||0)-mate.z)>BLESS_RANGE){ a.bless=0; a.blessT=0; }
+        else { a.blessT=(a.blessT==null?6:a.blessT)-dt; if(a.blessT<=0) a.bless=0; }
+      });
       if(mate.buffCd<=0){
         mate.buffCd=role.buffCd;
         let any=false;
         (ctx.allies||[]).forEach(a=>{
           if(!a) return;
-          if(Math.hypot((a.x||0)-mate.x,(a.z||0)-mate.z)>BLESS_RANGE) return;
-          a.bless=1; any=true;
+          if(Math.hypot((a.x||0)-mate.x,(a.z||0)-mate.z)>BLESS_RANGE){ a.bless=0; a.blessT=0; return; }
+          a.bless=1; a.blessT=6; any=true;
         });
         if(any) events.push({type:'bless', mate:mate.name});
       }

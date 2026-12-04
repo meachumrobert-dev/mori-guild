@@ -356,11 +356,15 @@ function layRoadWorks(id, A){
     });
     const dest=stones.filter(s=>s.road===i)[0];
     if(!dest) return;
-    [[seg[0],seg[1]],[seg[2],seg[3]]].forEach(([x,z])=>{
-      const ws=new T.Group(); ws.position.set(x, heightAt(x,z), z); siteRoot.add(ws);
+    [[seg[0],seg[1]],[seg[2],seg[3]]].forEach(([x,z],ei)=>{
+      const ang=i*2.2+ei*1.7;
+      let px=x+Math.cos(ang)*8, pz=z+Math.sin(ang)*8;
+      const kx=A.x, kz=A.z-10;
+      if(Math.hypot(px-kx, pz-kz)<10){ px=kx+Math.cos(ang)*16; pz=kz+Math.sin(ang)*16; }
+      const ws=new T.Group(); ws.position.set(px, heightAt(px,pz), pz); siteRoot.add(ws);
       mk(new T.CylinderGeometry(0.45,0.7,2.2,6), M('#6f7480'), 0, 1.1, 0, ws);
       mk(new T.TorusGeometry(0.6,0.05,6,16), M('#a3ff12',{e:'#a3ff12',ei:1}), 0, 1.8, 0, ws);
-      F.targets.push({x, z:z+1.2, r:3.2, label:'🗿 Waystone to '+dest.name, kind:'portal', dest:dest.dest});
+      F.targets.push({x:px, z:pz+1.2, r:2.2, label:'🗿 Waystone to '+dest.name, kind:'portal', dest:dest.dest});
     });
   });
   if(window.RECIPES){
@@ -419,7 +423,7 @@ function buildSite(){
   if(st>=3&&window.GROUNDED){
     const cs=st>=4?P.cityState(id,opt.guildId()):null;
     const prof=(st>=4?GROUNDED.civicProfile:GROUNDED.hamletProfile)({id, biome:inf.biome, gov:cs?cs.gov:'hamlet', power:cs?cs.power:1, guild:!!F.guild, clan:!!(cs&&cs.clan), sister:!!(cs&&cs.sister), rng:P.rngFor(P.seed,'civic',id)});
-    const blocks=[]; if(F.barrow) blocks.push({x:F.barrow.x,z:F.barrow.z,r:8}); if(F.waystone) blocks.push({x:F.L.x+3,z:F.L.z-2,r:2}); if(st>=4) blocks.push({x:A.x,z:A.z-10,r:14});
+    const blocks=[]; if(F.barrow) blocks.push({x:F.barrow.x,z:F.barrow.z,r:8}); if(F.waystone) blocks.push({x:F.L.x+3,z:F.L.z-2,r:2}); if(st>=4) blocks.push({x:A.x,z:A.z-10,r:6});
     const plan=GROUNDED.planSettlement({rng:rnd, anchor:A, city:st>=4, biome:inf.biome, heightAt, seaY:F.seaY, roadDist, nearestRoad, blocks, irrigationReach:prof.irrigationReach});
     F.settlement={form:plan.form, civic:plan.civic, farms:plan.farms, plots:plan.plots.length, culture:prof.culture, race:prof.race, arts:prof.arts, beast:prof.beast, reach:plan.reach, crest:prof.crest};
     plan.paths.forEach(p=>{ if(Math.hypot(p[2]-p[0],p[3]-p[1])>1.5) F.roads.push(p); });
