@@ -27,7 +27,7 @@ const Q=[
   desc:'Carry Korrin\'s sealed report to Sefa Greymane, the Moonfang Kin scout at Havenwall.', offer:'I can\'t leave the gate. Take this sealed report to Sefa Greymane at Havenwall. The Kin need to know where the blight walks at night.',
   thanks:'Korrin\'s seal. Good. Now we know where to hunt tonight.', reward:{gold:30, xp:150, rep:{clan:5, kin:5}}},
  {id:'dagna_shield', title:'Steel for the Siege', giver:'dagna', place:'clan', type:'craft', ev:'forge', what:'shield', hand:'Heavy Steel Shield (Grizzik)',
-  desc:'Have Mori forge a Heavy Steel Shield (3 ore + 1 timber at Grizzik\'s forge), then bring it to Dagna for Havenwall\'s wall.', offer:'Havenwall\'s wall-wardens need shields and my anvil is buried in orders. Have your Mori and that goblin forge a Heavy Steel Shield, then bring it to me.',
+  desc:'Have Mori forge a Heavy Steel Shield (3 iron ore + 1 timber at Grizzik\'s forge), then bring it to Dagna for Havenwall\'s wall. A shield already in the bag counts.', offer:'Havenwall\'s wall-wardens need shields and my anvil is buried in orders. Have your Mori and that goblin forge a Heavy Steel Shield, then bring it to me.',
   thanks:'Good weight, good rim. Goblin work, but honest. It goes to the wall tonight.', reward:{gold:120, xp:250, rep:{clan:5, haven:3}}},
  {id:'sefa_burn', title:'Burn It Back', giver:'sefa', place:'haven', type:'cleanse', obj:{n:6},
   desc:'Purge 6 tiles of the Coilblight at Havenwall (press E on blighted ground, or send Mori with the Kin).', offer:'The Kin hold the center, but the blight keeps creeping. Purge six tiles with us. Stand on the purple ground and press E.',
@@ -66,7 +66,7 @@ function ready(id){ const q=BY[id], s=st(id); if(!q||!s||s.st!=='active') return
   if(q.type==='fetch'){ const R=X.S().reag||{}; return Object.entries(q.obj.reag).every(([k,n])=>(R[k]||0)>=n); }
   if(q.type==='cleanse'||q.type==='room') return (s.n||0)>=q.obj.n;
   if(q.type==='deliver') return X.S().inv.some(i=>i.quest===id);
-  if(q.type==='craft') return (s.n||0)>=1&&has(q.hand);
+  if(q.type==='craft') return has(q.hand);
   if(q.type==='chain') return (s.step||0)>=q.steps.length-2;
   if(q.type==='talk') return !!(s.n); return false; }
 function turnTo(q){ return q.type==='deliver'?q.to:q.type==='chain'?q.steps[q.steps.length-1]:q.giver; }
@@ -74,7 +74,7 @@ function progress(id){ const q=BY[id], s=st(id); if(!s) return 'not started'; if
   if(q.type==='fetch') return Object.entries(q.obj.reag).map(([k,n])=>Math.min(n,R[k]||0)+'/'+n+' '+(window.GATHERING?GATHERING.R[k].name:k)).join(', ');
   if(q.type==='cleanse') return Math.min(q.obj.n,s.n||0)+'/'+q.obj.n+' tiles purged'; if(q.type==='room') return Math.min(q.obj.n,s.n||0)+'/'+q.obj.n+' rooms cleared';
   if(q.type==='deliver') return ready(id)?'bring the '+q.item+' to '+npcName(q.to):'(the item is lost — ask '+npcName(q.giver)+' again)';
-  if(q.type==='craft') return (s.n?'made ✓':'ask Mori to '+(q.ev==='brew'?'brew':'forge')+' it')+(s.n&&!has(q.hand)?' — but it is not in your bag':'')+' · then give it to '+npcName(q.giver);
+  if(q.type==='craft') return has(q.hand)?'in your bag — give it to '+npcName(q.giver):(s.n?'made, but it is not in your bag — put '+q.hand+' back':'ask Mori to '+(q.ev==='brew'?'brew':'forge')+' it, or put it in your bag')+' · then give it to '+npcName(q.giver);
   if(q.type==='chain') return q.stepText[Math.min(q.stepText.length-1,s.step||0)];
   if(q.type==='talk') return (s.n?'talk goal met — turn in to '+npcName(q.giver):'Talk goal: '+q.goal+' (try keywords for '+q.skill+')'); return ''; }
 const npcName=id=>window.NPCS&&NPCS.byId(id)?NPCS.byId(id).name:id;

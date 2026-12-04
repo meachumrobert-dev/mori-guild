@@ -14,8 +14,9 @@ const WEAPONS={
   warhammer:{die:'1d8', threat:20, crit:3, hands:1},
   morningstar:{die:'1d8', threat:20, crit:2, hands:1},
   quarterstaff:{die:'1d6', threat:20, crit:2, hands:2},
-  shortbow:{die:'1d6', threat:20, crit:3, hands:2},
-  longbow:{die:'1d8', threat:20, crit:3, hands:2}
+  shortbow:{die:'1d6', threat:20, crit:3, hands:2, ranged:true},
+  longbow:{die:'1d8', threat:20, crit:3, hands:2, ranged:true},
+  crossbow:{die:'1d8', threat:19, crit:2, hands:2, ranged:true}
 };
 const ALLOYS={
   bronze:{out:'bronze_bar', need:{copper_bar:2, tin_bar:1}},
@@ -26,21 +27,28 @@ const PURITY={tin:1, copper:2, nickel:3, bronze:4, brass:5, silver:10, gold:20, 
 function weaponOf(name, size){
   const n=String(name||'').toLowerCase();
   let hit=null;
-  Object.keys(WEAPONS).forEach(id=>{ if(n.indexOf(id)>=0||n.indexOf(id.replace('sword',' sword'))>=0) hit=id; });
+  Object.keys(WEAPONS).forEach(id=>{ if(n.indexOf(id)>=0) hit=id; });
   if(/short sword/.test(n)) hit='shortsword';
-  if(/long sword/.test(n)) hit='longsword';
+  if(/long sword|longsword/.test(n)) hit='longsword';
+  if(/crossbow/.test(n)) hit='crossbow';
+  else if(/shortbow|\bbow\b/.test(n)&&!/longbow/.test(n)) hit='shortbow';
+  else if(/longbow/.test(n)) hit='longbow';
   const w=Object.assign({id:hit||'longsword'}, WEAPONS[hit||'longsword']);
   if(size==='small'&&w.die==='1d8') w.die='1d6';
-  if(size==='small'&&w.die==='1d6'&&/bow|staff/.test(hit||'')) w.die='1d4';
   return w;
 }
 function crits(roll, threat){
   return roll>=(threat||20)&&roll<=20;
 }
+function confirmCrit(threatRoll, threat, confirmRoll, bonus, ac){
+  if(!crits(threatRoll, threat)) return false;
+  if(confirmRoll===1) return false;
+  return confirmRoll===20||(confirmRoll+(bonus||0))>=ac;
+}
 function slotOf(it){
   if(!it) return null;
   const n=String(it.name||'').toLowerCase();
-  if(it.kind==='weapon') return 'main';
+  if(it.kind==='weapon') return weaponOf(it.name).ranged?'ranged':'main';
   if(it.kind==='shield'||/force shield/.test(n)) return 'off';
   if(it.kind==='ring'||/ring/.test(n)) return 'ring';
   if(/helm|hat|crown|circlet/.test(n)) return 'head';
@@ -145,6 +153,6 @@ function rankFor(builds){
   const i=Math.max(0, Math.min(METALS.length-1, Math.floor((builds||0)/8)));
   return METALS[i];
 }
-root.GEAR={SLOTS, METALS, WEAPONS, ALLOYS, COINS, weaponOf, crits, slotOf, canWear, bonusKind, stackAC, treasureLevel, deepen, smelt, roundHp, coinValue, mintLaw, change, armorSet, rankFor, star:['mundane','roleplay']};
+root.GEAR={SLOTS, METALS, WEAPONS, ALLOYS, COINS, weaponOf, crits, confirmCrit, slotOf, canWear, bonusKind, stackAC, treasureLevel, deepen, smelt, roundHp, coinValue, mintLaw, change, armorSet, rankFor, star:['mundane','roleplay']};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.GEAR;
 })(typeof window!=='undefined'?window:globalThis);

@@ -26,7 +26,7 @@ const I=[
    if(nm) c.mem.name=nm; const hi='hi '+(nm||'friend')+'! i\'m mori. i build the guild and plant things.';
    const an=w=>(/^[aeiou]/.test(w)?'an ':'a ')+w; const extra=(race?' '+an(race)+'!':'')+(cls?(race?' and ':' ')+an(cls)+'? '+(/artificer|crafter|tinker|smith/.test(cls)?'a maker like me! the item bench is east of the hall. merra can help you pick something you can make.':/wizard|sorcerer/.test(cls)?'you can make scrolls and wondrous things at the bench.':'the undercroft could use you.'):'');
    return hi+extra+' i will remember your name. want me to show you around? ask "what can you do".'; }},
- {id:'greet', rx:/^(hi|hello|hey|hiya|howdy|yo|greetings|good (morning|evening|afternoon|day)|well met|sup)\b/, f:c=>{ if(c.freshWorld) return c.freshWorld; const n=c.mem.name; const where=c.atGuild?('you are at Guildhold, the guild hall, in '+(c.regionName||'this region')+'.'):('you are in '+(c.regionName||'this region')+'.'); return (n?'hi '+n+'! ':'hi! ')+where+(c.openQuests?' '+c.openQuests+' people around here have work for you.':''); }},
+ {id:'greet', rx:/^(hi|hello|hey|hiya|howdy|yo|greetings|good (morning|evening|afternoon|day)|well met|sup)\b/, f:c=>{ if(c.freshWorld) return c.freshWorld; const n=c.mem.name; const where=c.atGuild?('you are at Guildhold, the guild hall, in '+(c.regionName||'this region')+'.'):('you are in '+(c.regionName||'this region')+'.'); let line=(n?'hi '+n+'! ':'hi! ')+where+(c.openQuests?' '+c.openQuests+' people around here have work for you.':''); if(c.newMap) line+=' this is a new map. i am starting new stories. the old towns are a previous world, and only if you ask.'; return line; }},
  {id:'how', rx:/\bhow are you\b|\bhow'?s it going\b|\bhow do you feel\b/, f:c=>'i\'m good! '+(c.busy?'i\'m busy: '+c.busy+'.':'i\'m not busy. give me a job!')+' how are you?'},
  {id:'feel', rx:/\b(i'?m|i am|feel|feeling) (sad|lonely|alone|down|bad|upset|depressed|stressed|scared|anxious)\b/, f:()=>'i\'m sorry. i\'m here, and i care. but please also talk to someone real — a friend, family, someone you trust. if you ever feel unsafe, reach out to a crisis line or emergency services where you live. real people matter most.'},
  {id:'friend', rx:/\b(are you my friend|be my friend|i love you|you'?re my (only|best) friend|only friend)\b/, f:()=>'i like you a lot! i\'m your guild friend. and i hope you have people friends too — go say hi to someone today. then tell me about it.'},
@@ -58,7 +58,20 @@ function grounded(t, c){
   for(const f of extra){ if(f.kind==='intent' && (f.any||[]).some(p=>{ p=String(p).toLowerCase(); return p.length<4?new RegExp('\\b'+p+'\\b').test(t):t.indexOf(p)>=0; })){ c.intent=f.id; const tpl=templates[f.template||f.id]; if(tpl&&window.ENGLISH) return ENGLISH.fill(tpl, slotsOf(c)); return rulerLine(c); } }
   return null;
 }
-function answerOne(t, c, raw){ const g=grounded(t,c); if(g) return g; for(const it of I){ if(it.rx.test(t)&&(!it.test||it.test(t,c))){ c.intent=it.id; return it.f(c,t,raw); } } return null; }
+function asksOld(t){ return /\bold world\b|\bprevious world\b|\blast world\b|\blast map\b|\bdo you remember\b|\bwhat do you remember\b|\bbefore the reset\b|\breminisc/.test(t); }
+function oldNpc(t){ const names=['oswin','pell','merra','grizzik','tamsin','lark','vesk','korrin','dagna','brakka','sefa','tobin','wren','gravenmoor','havenwall']; return names.find(n=>new RegExp('\\b'+n+'\\b').test(t))||null; }
+function reminisce(c){ const p=c.previous; if(!p) return 'i only know this map.';
+  const npcs=Object.keys(p.npcs||{}).slice(0,4); const stories=(p.stories||[]).slice(0,2).map(m=>m.text).filter(Boolean); const quests=p.quests?Object.keys(p.quests).slice(0,3):[];
+  let s='that was a previous world. ';
+  if(npcs.length===1) s+=npcs[0]+' was there, not here. '; else if(npcs.length) s+=npcs.join(', ')+' were there, not here. ';
+  if(stories.length) s+='i remember: '+stories.join(' ')+' ';
+  if(quests.length) s+='quests from then ('+quests.join(', ')+') are not open on this map. ';
+  if(p.claims&&Object.keys(p.claims).length) s+='the claims belonged to that world. ';
+  return s+'none of it stands here. i am starting new stories.'; }
+function answerOne(t, c, raw){
+  if(c&&c.newMap&&asksOld(t)){ c.intent='oldworld'; return reminisce(c); }
+  if(c&&c.newMap&&!asksOld(t)){ const who=oldNpc(t); if(who&&/\b(where|how|seen|quest|claim|town|remember)\b/.test(t)){ c.intent='newmap'; return who+' from the old world is not on this map. i have not carried that story here. ask me about the old world if you want me to reminisce.'; } }
+  const g=grounded(t,c); if(g) return g; for(const it of I){ if(it.rx.test(t)&&(!it.test||it.test(t,c))){ c.intent=it.id; return it.f(c,t,raw); } } return null; }
 function reply(raw, c){ const t=String(raw||'').toLowerCase().trim(); if(!t) return null; const sp=splitGreeting(t); if(sp.greet&&sp.rest){ const ans=answerOne(sp.rest, c, raw); return ans?('hi. '+ans):null; } return answerOne(t, c, raw); }
 function addFinger(f){ if(!f) return; if(f.kind==='intent') extra.push(f); if(f.kind==='template'&&f.id&&f.text) templates[f.id]=f.text; }
 function restore(){ extra.length=0; Object.keys(templates).forEach(k=>delete templates[k]); }

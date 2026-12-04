@@ -157,7 +157,7 @@ function plan(kind,px,pz,yaw,spot){ if(!cur) return {err:'This region is not loa
   if(cur.feats.length>=CAP.feats) return {err:'This region already holds '+CAP.feats+' of my works (the per-region budget).'};
   if(kind==='grove'&&cur.trees.length>=CAP.trees) return {err:'This region has reached its tree cap ('+CAP.trees+').'};
   if(kind==='meadow'&&cur.flowers.length>=CAP.flowers) return {err:'This region has reached its flower cap ('+CAP.flowers+').'};
-  const s=spot||pickSpot(kind,px,pz,yaw); if(!s) return {err:'I could not find a clear spot for that near you (I keep away from towns, roads, sites and the sea).'};
+  if(!s) return {err:'I could not find a clear spot near you. Walk about '+(F.stage>=4?150:115)+' m out from the '+(F.stage>=4?'city-state':'village')+' (I keep clear of towns, roads, and the sea).'};
   const K=KINDS[kind], P={kind, x:s.x, z:s.z, r:RAD[kind], i:0, steps:kind==='grove'||kind==='meadow'?0:40, t:0, dur:K.dur, cells:new Map(), trees:[], flowers:[], seed:Math.floor(Math.random()*1e6)};
   const rr=(n)=>hash(P.seed+n), h0=SW.heightAt(s.x,s.z);
   const each=(R,fn)=>{ const i0=Math.floor((s.x-R)/CELL), i1=Math.ceil((s.x+R)/CELL), j0=Math.floor((s.z-R)/CELL), j1=Math.ceil((s.z+R)/CELL);
@@ -168,13 +168,17 @@ function plan(kind,px,pz,yaw,spot){ if(!cur) return {err:'This region is not loa
       addCell(P.cells,i,j,H*base*ridge); }); }
   else if(kind==='lake'){ const R=P.r=16+rr(1)*8; let rim=1e9; for(let q=0;q<16;q++){ const a=q/16*Math.PI*2; rim=Math.min(rim,SW.heightAt(s.x+Math.cos(a)*R,s.z+Math.sin(a)*R)); }
     const depth=3.6, wy=rim-0.6; P.lake=[s.x,s.z,R,wy]; P.bed=rim-depth;
-    each(R*1.25,(i,j,x,z,d)=>{ const t=d/R; const cur0=SW.heightAt(x,z); const target=t<1?rim-depth*(1-t*t)-0.2:rim-0.3+(t-1)*4; const dd=Math.min(0,target-cur0); addCell(P.cells,i,j,t<1?dd:dd*(1-smooth(1,1.25,t))); }); }
+    P.shore=window.CURVES?CURVES.shore(s.x,s.z,R,5,R*0.08,20):null;
+    each(R*1.35,(i,j,x,z,d)=>{ const a=Math.atan2(z-s.z,x-s.x); const wave=1+0.08*Math.sin(a*5+P.seed*0.013); const t=(d/wave)/R; const cur0=SW.heightAt(x,z); const target=t<1?rim-depth*(1-t*t)-0.2:rim-0.3+(t-1)*4; const dd=Math.min(0,target-cur0); addCell(P.cells,i,j,t<1?dd:dd*(1-smooth(1,1.25,t))); }); }
   else if(kind==='flatten'){ const R=P.r=28+rr(1)*6; let sum=0,n=0; each(R*0.5,(i,j,x,z)=>{ sum+=SW.heightAt(x,z); n++; }); const target=n?sum/n:h0;
     each(R*1.3,(i,j,x,z,d)=>{ const t=d/R; addCell(P.cells,i,j,(target-SW.heightAt(x,z))*(1-smooth(0.85,1.3,t))); }); }
   else if(kind==='river'){ const pts=[[s.x,s.z]]; let a=yaw!=null?yaw:rr(1)*Math.PI*2, x=s.x, z=s.z;
     for(let q=0;q<16;q++){ let best=null; for(const da of [-0.5,-0.25,0,0.25,0.5]){ const b=a+da, nx=x+Math.sin(b)*9, nz=z+Math.cos(b)*9; const h=SW.heightAt(nx,nz)+Math.abs(da)*0.6;
         if(!spotOK('grove',nx,nz,4)) continue; if(!best||h<best[2]) best=[nx,nz,h,b]; } if(!best) break; x=best[0]; z=best[1]; a=best[3]; pts.push([x,z]); }
-    if(pts.length<5) return {err:'No room to run a riverbed from here.'}; const W=8, p=[]; let lastY=1e9;
+    if(pts.length<5) return {err:'No room to run a riverbed from here.'};
+    for(let q=1;q<pts.length-1;q++){ const prev=pts[q-1], next=pts[q+1]; const dx=next[0]-prev[0], dz=next[1]-prev[1], L=Math.hypot(dx,dz)||1; const off=Math.sin(q*1.4+P.seed)*2.6; pts[q][0]+=-dz/L*off; pts[q][1]+=dx/L*off; }
+    if(window.CURVES){ const a=pts[0], b=pts[pts.length-1]; P.banks=[CURVES.bank(a[0],a[1],b[0],b[1],4,P.seed,pts.length), CURVES.bank(a[0],a[1],b[0],b[1],-4,P.seed+3,pts.length)]; }
+    const W=8, p=[]; let lastY=1e9;
     pts.forEach(([x,z])=>{ lastY=Math.min(lastY,SW.heightAt(x,z)-0.9); p.push(x,z,lastY); }); P.river={p,w:W}; P.r=W;
     const seen=new Set(); for(let q=0;q+1<pts.length;q++){ const [ax,az]=pts[q], [bx,bz]=pts[q+1];
       const i0=Math.floor((Math.min(ax,bx)-W)/CELL), i1=Math.ceil((Math.max(ax,bx)+W)/CELL), j0=Math.floor((Math.min(az,bz)-W)/CELL), j1=Math.ceil((Math.max(az,bz)+W)/CELL);

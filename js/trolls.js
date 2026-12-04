@@ -32,11 +32,32 @@ function resolve(opt){
   if(win) return {ok:true, drop:'troll_blood', qty:1, hurt:0, line:'You stare. The troll blinks first and leaves a vial of blood.'};
   return {ok:false, drop:null, hurt:Math.min(6, 2+level), line:'The troll bonks your shield, giggles, and wanders off.'};
 }
+const AGGRO=4.5, LEASH=26, CLIMB=0.45;
+function telegraph(kind){
+  if(kind==='living') return 'The planks blink. This small bridge is the troll.';
+  if(kind==='lurk'||kind==='guard') return 'A troll is hiding under the bridge.';
+  return 'The bridge creaks. No one is home.';
+}
+function wakeLine(){ return 'The bridge attacks. It is a troll (SRD: 6d8+36, AC 16, regenerates 5). Fire or acid stops the regrowth.'; }
+function climbLine(){ return 'A troll climbs out from under the bridge and comes after you.'; }
+/* Same distances as the overworld critters: wake up close, give up past the leash.
+   A lurker hides, climbs, then chases. A living deck attacks in place. */
+function mind(c, dist){
+  c=c||{};
+  const lurkReach=c.lurk?Math.max(AGGRO, Math.min(c.bridgeR||AGGRO, 8)):0;
+  const wake=!!c.hit||(c.lurk&&dist<lurkReach)||(c.planted&&dist<(c.bridgeR||7));
+  if(!c.ag&&wake) c.ag=true;
+  if(c.ag&&dist>LEASH){ c.ag=false; c.climbed=false; }
+  if(c.lurk&&!c.ag) return 'hide';
+  if(c.lurk&&c.ag&&!c.climbed) return 'climb';
+  if(!c.ag) return 'idle';
+  return c.planted?'attack':'chase';
+}
 function migrate(save){
   if(!save) return save;
   if(!save.roads) save.roads={bridge:null};
   return save;
 }
-root.TROLLS={CAP, chance, toll, meet, enter, resolve, migrate};
+root.TROLLS={CAP, chance, toll, meet, enter, resolve, telegraph, wakeLine, climbLine, AGGRO, LEASH, CLIMB, mind, migrate};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.TROLLS;
 })(typeof window!=='undefined'?window:globalThis);

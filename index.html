@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0e0b16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230e0b16'/%3E%3Cpath fill='%23a3ff12' d='M16 5 L27 26 H5 Z'/%3E%3C/svg%3E">
 <title>Mori Guild 3D — The Retired Bard</title>
 <style>
 :root{--bg:rgba(14,11,22,.82);--ln:rgba(163,255,18,.25);--acc:#a3ff12;--pink:#ff8af0;--tx:#efe9ff}
@@ -41,6 +42,9 @@ button.on{background:var(--acc);color:#111;border-color:var(--acc)}
 input[type=text]{background:#000a;border:1px solid #fff3;color:#fff;border-radius:8px;padding:6px 8px;font:inherit}
 .modal{position:fixed;inset:0;background:rgba(5,3,10,.7);display:none;align-items:center;justify-content:center;z-index:9;padding:10px}
 .modal.open{display:flex}.modal .card{background:#15101f;border:1px solid rgba(255,138,240,.35);border-radius:18px;max-width:460px;width:100%;max-height:88vh;overflow:auto;padding:14px;touch-action:pan-y}
+.modal .card .row{max-width:100%;min-width:0}
+.modal .card label{max-width:100%;min-width:0}
+.modal .card select,.modal .card input{max-width:100%;width:100%}
 .item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:7px 9px;margin:5px 0}
 #roll{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(.8);background:#120d1c;border:2px solid var(--pink);border-radius:16px;padding:10px 16px;z-index:8;text-align:center;opacity:0;pointer-events:none;transition:all .2s;min-width:220px}
 #roll.show{opacity:1;transform:translate(-50%,-50%) scale(1)}#roll .die{display:inline-block;width:46px;height:46px;line-height:46px;font-weight:900;font-size:20px;color:#111;background:var(--acc);clip-path:polygon(50% 0,100% 28%,100% 72%,50% 100%,0 72%,0 28%);margin-right:8px;vertical-align:middle}
@@ -138,7 +142,7 @@ body.phone #ctx #bInteract{display:flex;opacity:.45}
 body.phone #ctx #bInteract.hot{opacity:1}
 #roadFade{position:fixed;inset:0;background:#0e0b16;opacity:0;pointer-events:none;transition:opacity .35s;z-index:40}
 #roadFade.on{opacity:1}
-#crewStance{position:fixed;z-index:4;left:8px;right:auto;top:132px;bottom:auto;display:flex;flex-direction:column;gap:4px}
+#crewStance{position:fixed;z-index:4;left:8px;right:auto;top:168px;bottom:auto;display:flex;flex-direction:column;gap:4px}
 #crewStance button{min-height:36px;padding:4px 8px;font-size:12px;opacity:.72}
 #crewStance button.on{opacity:1;outline:2px solid #a3ff12}
 body:has(.panel.open) #crewStance,body.menu #crewStance{display:none}
@@ -239,7 +243,7 @@ body.phone #turnHint button{min-height:48px;min-width:48px}
   <div id="sheetTabs"></div>
   <button id="bHero">🧬 HeroLock</button><button id="bJobs">🔨 Mori's Jobs</button><button id="bBag">🎒 Bag &amp; Painter</button>
   <button id="bTalk">💬 Talk</button><button id="bQuests">📜 Quests</button><button id="bElder">Elder</button><button id="bBoard">Board</button><button id="bRep">Rep</button><button id="bLore">🃏 Lore</button><button id="bMem">💛 Memory</button><button id="bPersona">🪪 Persona</button><button id="bBeat">🥁 Beat</button><button id="bBlue">🟦 Blue room</button>
-  <button id="bGlobe">🌍 Globe</button><button id="bNewWorld">New World / Reset</button><button id="bLook" type="button">☀ Look</button><label id="brightLab">Bright <input id="bright" type="range" min="70" max="150" value="100" aria-label="Brightness"></label><button id="bTablet">🪨 Tablet</button><button id="bCull" type="button">👁 Cull</button><button id="bHelp">❔ How to play</button><button id="bReset">↺ Reset</button>
+  <button id="bGlobe">🌍 Globe</button><button id="bNewWorld">New World / Reset</button><button id="bLook" type="button">☀ Look</button><label id="brightLab">Bright <input id="bright" type="range" min="70" max="150" value="100" aria-label="Brightness"></label><button id="bTablet">🪨 Tablet</button><button id="bCull" type="button">👁 Cull</button><button id="bHelp">❔ How to play</button><button id="bReset">↺ Reset</button><button id="bForget">Forget everything</button>
 </div>
 
 <div class="panel" id="questP"><h3>📜 Quest log <button data-close="questP">✕</button></h3><div class="body" id="questBody"></div></div>
@@ -301,6 +305,7 @@ body.phone #turnHint button{min-height:48px;min-width:48px}
 <script src="js/portals.js"></script>
 <script src="js/look.js"></script>
 <script src="js/roads.js"></script>
+<script src="js/curves.js"></script>
 <script src="js/townplan.js"></script>
 <script src="js/houses.js"></script>
 <script src="js/raids.js"></script>
@@ -338,6 +343,8 @@ body.phone #turnHint button{min-height:48px;min-width:48px}
 <script src="js/recipes.js"></script>
 <script src="js/legend.js"></script>
 <script src="js/grounded.js"></script>
+<script src="js/assemble.js"></script>
+<script src="js/dungeons.js"></script>
 <script src="js/world.js"></script>
 <script src="js/seedworld.js"></script>
 <script src="js/flowers.js"></script>
@@ -364,6 +371,7 @@ body.phone #turnHint button{min-height:48px;min-width:48px}
 <script src="js/tablet.js"></script>
 <script src="js/tinker.js"></script>
 <script src="js/fingers.js"></script>
+<script src="js/save.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

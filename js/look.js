@@ -14,6 +14,16 @@ function pick(phone, saved){
 }
 function preset(name){ return PRESET[name]||PRESET.low; }
 function fog(name){ const p=preset(name); return {near:Math.round(p.near*0.85), far:p.far}; }
+function clockFace(clock, dayLen){
+  const day=dayLen||240;
+  const ph=((clock%day)+day)%day/day;
+  const el=Math.sin(ph*Math.PI*2);
+  const hour=Math.floor((ph*24+6)%24);
+  const rising=Math.cos(ph*Math.PI*2)>=0;
+  const sky=Math.max(0, Math.min(1, el*2.5+0.3));
+  const name=sky>0.55?'Day':Math.abs(el)<0.22?(rising?'Dawn':'Dusk'):'Night';
+  return {hour, name, el, sky};
+}
 function mix3(a,b,t){ return [a[0]*(1-t)+b[0]*t, a[1]*(1-t)+b[1]*t, a[2]*(1-t)+b[2]*t]; }
 /* day is 0 at night and 1 at noon. elev is the sun's sine, near 0 at dusk.
    Night stays blue and lifted so a face is never a black silhouette.
@@ -104,6 +114,6 @@ function scatter(T, heightAt, opt, origin){
   fill(opt.rocks|0, new T.DodecahedronGeometry(0.22, 0), new T.MeshLambertMaterial({color:'#8a8478'}), false);
   return g;
 }
-root.LOOK={PRESET, pick, preset, fog, grade, slope, shade, applyRenderer, makeSky, paintSky, scatter};
+root.LOOK={PRESET, pick, preset, fog, grade, clockFace, slope, shade, applyRenderer, makeSky, paintSky, scatter};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.LOOK;
 })(typeof window!=='undefined'?window:globalThis);

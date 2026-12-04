@@ -56,7 +56,8 @@ const CRIT={forest:'wolf',taiga:'wolf',grass:'wolf',steppe:'wolf',tundra:'wolf',
 /* monster parts by SRD creature type (+ specific creature, + template) */
 const PARTS={ direrat:[['rat_hide',1,2],['rat_incisor',0,1]], wolf:[['wolf_pelt',1,1],['wolf_fang',1,2]], monitor:[['lizard_scales',1,3],['lizard_hide',0,1]],
   firebeetle:[['beetle_chitin',1,2],['fire_gland',0,1]], skeleton:[['bone_shards',2,4]], zombie:[['grave_bone',1,2],['bone_shards',0,2]], grayooze:[['ooze_ichor',1,2]],
-  _animal:[['rat_hide',1,1]], _undead:[['bone_shards',1,3]], _ooze:[['ooze_ichor',1,1]], _vermin:[['beetle_chitin',1,1]] };
+  _animal:[['rat_hide',1,1]], _undead:[['bone_shards',1,3]], _ooze:[['ooze_ichor',1,1]], _vermin:[['beetle_chitin',1,1]],
+  _humanoid:[['wolf_pelt',0,1]], _elemental:[['fire_gland',0,1]], _plant:[['deadfall',1,2]], _magical:[['wolf_pelt',0,1]], _giant:[['wolf_pelt',1,1]] };
 const TPL_PART={fiendish:'fiend_ichor', celestial:'celestial_ichor', halffiend:'fiend_horn', skeleton:'bone_shards', zombie:'grave_bone', undead:'grave_dust'};
 
 let X=null; const CELL=26; const cells=new Map(); let nodes=[]; let crit=[]; const carc=[]; let lastPC=null, scanT=0, regionKey=null, dirty=true, warmT=0, depT=0;
@@ -187,6 +188,33 @@ function spawnCrit(c){ if(crit.some(q=>q.key===c.key)) return; const dd=G().dep[
   crit.push({key:c.key, kind:c.kind, m, g, x:c.x, z:c.z, hx:c.x, hz:c.z, alive:true, ag:false, cd:1.5, hit:0, wt:0, tx:c.x, tz:c.z, critter:true, room:-1}); }
 function removeCrit(c){ X.scene.remove(c.g); const i=crit.indexOf(c); if(i>=0) crit.splice(i,1); }
 function updateCrit(dt){ const p=X.player.pos; for(const c of crit){ if(!c.alive) continue; const dx=p.x-c.x, dz=p.z-c.z, d=Math.hypot(dx,dz);
+    if(c.lurk||c.planted){
+      const mode=window.TROLLS?TROLLS.mind(c,d):(c.ag?'chase':'hide');
+      if(c.lurk&&mode==='hide'){
+        c.x=c.hx; c.z=c.hz; c.climb=0;
+        c.g.position.set(c.x,(c.deckY==null?X.SW.heightAt(c.x,c.z):c.deckY)-3.1,c.z);
+        if(c.hit>0) c.hit-=dt;
+        continue;
+      }
+      if(c.lurk&&mode==='climb'){
+        if(!(c.climb>0)){ c.climb=TROLLS.CLIMB; if(!c.said){ c.said=true; X.log(TROLLS.climbLine()); } }
+        c.climb-=dt;
+        const u=1-Math.max(0,c.climb)/TROLLS.CLIMB;
+        const under=(c.deckY==null?X.SW.heightAt(c.hx,c.hz):c.deckY)-3.1;
+        const top=X.SW.heightAt(c.hx,c.hz);
+        c.g.position.set(c.hx, under+(top-under)*Math.min(1,u), c.hz);
+        c.g.rotation.y=Math.atan2(dx,dz);
+        if(c.climb<=0) c.climbed=true;
+        continue;
+      }
+      if(c.planted){
+        if(mode==='attack'&&!c.said){ c.said=true; if(c.g&&c.g.userData) c.g.userData.wake=1; X.log(TROLLS.wakeLine()); }
+        if(c.hit>0) c.hit-=dt;
+        c.cd-=dt;
+        if(c.ag&&d<=(c.bridgeR||6)&&c.cd<=0){ c.cd=1.8; X.foeAttack(c); }
+        continue;
+      }
+    }
     if(!c.ag&&(c.hit>0||(c.kind==='wolf'&&d<4.5))) c.ag=true; if(c.ag&&d>26) c.ag=false;
     const reach=c.m.size*0.6+0.9; let mx=0, mz=0, sp=0;
     if(c.ag&&d>reach){ mx=dx/d; mz=dz/d; sp=c.m.speed; }
@@ -317,8 +345,9 @@ function suggest(){ if(!X||X.mode()!=='world'||!nodes.length) return null; const
 /* ---------- crafting hooks: reagents as required/optional components ---------- */
 function count(key){ const s=X.S(); if(key.startsWith('r:')) return s.reag[key.slice(2)]||0; if(key.startsWith('f:')){ const f=key.slice(2); let n=0; for(const id in s.reag) if(R[id]&&R[id].fam===f) n+=s.reag[id]; return n; } return 0; }
 function stand(k){ let n=0; const s=X.S(); for(const id in s.reag){ const r=R[id]; if(r&&famGeneric[r.fam]===k) n+=s.reag[id]; } return n; } // reagents that can stand in for a generic counter
-function spendKey(key,n){ const s=X.S(); if(key.startsWith('r:')){ s.reag[key.slice(2)]-=n; return; } const f=key.startsWith('f:')?key.slice(2):null;
-  const ids=Object.keys(s.reag).filter(id=>R[id]&&(f?R[id].fam===f:famGeneric[R[id].fam]===key)).sort((a,b)=>R[a].tier-R[b].tier); for(const id of ids){ const t=Math.min(n,s.reag[id]); s.reag[id]-=t; n-=t; if(!n) break; } }
+const IRON={iron_ore:1, bog_iron_ore:1};
+function spendKey(key,n){ const s=X.S(); if(!s.reag) s.reag={}; if(key.startsWith('r:')){ s.reag[key.slice(2)]-=n; return; } const f=key.startsWith('f:')?key.slice(2):null;
+  const ids=Object.keys(s.reag).filter(id=>R[id]&&(key==='iron'?IRON[id]:(f?R[id].fam===f:famGeneric[R[id].fam]===key))).sort((a,b)=>R[a].tier-R[b].tier); for(const id of ids){ const t=Math.min(n,s.reag[id]||0); s.reag[id]-=t; n-=t; if(!n) break; } }
 function clean(){ const s=X.S(); for(const id in s.reag) if(!(s.reag[id]>0)) delete s.reag[id]; }
 function weight(){ const s=X.S(); let w=0; for(const id in s.reag) if(R[id]) w+=s.reag[id]*R[id].wt; return Math.round(w*10)/10; }
 function bagHTML(){ const s=X.S(); const ids=Object.keys(s.reag).filter(id=>s.reag[id]>0&&R[id]).sort((a,b)=>R[b].tier-R[a].tier||R[a].fam.localeCompare(R[b].fam));

@@ -332,10 +332,13 @@ function frameHouse(plot, biome, thatch){ const h=heightAt(plot.x,plot.z); const
 function layFarm(f){ const h=heightAt(f.x,f.z); const g=new T.Group(); g.position.set(f.x,h,f.z); g.rotation.y=f.yaw||0; siteRoot.add(g);
   const soil=TX('soil','#6a4a28',2.2), straw=TX('cornfield','#c2a15a',2);
   mk(new T.BoxGeometry(f.w,0.08,f.d),soil,0,0.05,0,g);
-  for(let i=-2;i<=2;i++) mk(new T.BoxGeometry(f.w*0.86,0.06,0.28),straw,0,0.1,i*(f.d/6),g);
+  if(f.edge&&f.edge.length>2){ for(let i=1;i<f.edge.length;i++){ const a=f.edge[i-1], b=f.edge[i]; const mx=(a.x+b.x)/2, mz=(a.z+b.z)/2, sl=Math.hypot(b.x-a.x,b.z-a.z)||0.2; const row=mk(new T.BoxGeometry(sl,0.06,0.28),straw,mx,0.12,mz,g); row.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x); } }
+  else for(let i=-2;i<=2;i++) mk(new T.BoxGeometry(f.w*0.86,0.06,0.28),straw,0,0.1,i*(f.d/6),g);
   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>mk(new T.BoxGeometry(0.14,0.7,0.14),TX('wood_planks','#5a3d28',1),sx*(f.w/2-0.2),0.35,sz*(f.d/2-0.2),g));
   g.userData.card={cell:4, w:f.w, h:0.8, tint:'#c2a15a', role:'farm'};
   return g; }
+let roadSeed='road', bridgeSeed='bridge';
+function setSeeds(road, bridge){ if(road) roadSeed=String(road); if(bridge) bridgeSeed=String(bridge); }
 function layRoadWorks(id, A){
   if(!window.ROADS||!window.PORTALS) return;
   const nbs=P.neighbors(id).filter(n=>P.regionInfo(n).isLand).map(n=>({id:n, name:P.regionInfo(n).name, land:true}));
@@ -343,7 +346,7 @@ function layRoadWorks(id, A){
   F.bridges=[]; F.curve=[];
   const placed=[];
   F.roads.slice(0,3).forEach((seg,i)=>{
-    const built=ROADS.build([seg], heightAt, {seaY:F.seaY, step:8, sway:16+((id+i)%5)*3, cap:120, gap:6, tech:F.stage>=4?2:0, id:()=>'road-'+id+'-'+i});
+    const built=ROADS.build([seg], heightAt, {seaY:F.seaY, step:8, sway:26, cap:140, gap:6, tech:F.stage>=4?2:0, roadSeed:roadSeed+'|'+id+'|'+i, bridgeSeed:bridgeSeed+'|'+id+'|'+i, id:()=>'road-'+id+'-'+i});
     built.meshes.forEach(spec=>{
       if(spec.kind==='ribbon'){
         const rib=roadRibbon(spec); if(rib){ rib.userData.road=spec.id; siteRoot.add(rib); placed.push(spec); }
@@ -356,11 +359,15 @@ function layRoadWorks(id, A){
     });
     const dest=stones.filter(s=>s.road===i)[0];
     if(!dest) return;
-    [[seg[0],seg[1]],[seg[2],seg[3]]].forEach(([x,z])=>{
-      const ws=new T.Group(); ws.position.set(x, heightAt(x,z), z); siteRoot.add(ws);
+    [[seg[0],seg[1]],[seg[2],seg[3]]].forEach(([x,z],ei)=>{
+      const ang=i*2.2+ei*1.7;
+      let px=x+Math.cos(ang)*8, pz=z+Math.sin(ang)*8;
+      const kx=A.x, kz=A.z-10;
+      if(Math.hypot(px-kx, pz-kz)<10){ px=kx+Math.cos(ang)*16; pz=kz+Math.sin(ang)*16; }
+      const ws=new T.Group(); ws.position.set(px, heightAt(px,pz), pz); siteRoot.add(ws);
       mk(new T.CylinderGeometry(0.45,0.7,2.2,6), M('#6f7480'), 0, 1.1, 0, ws);
       mk(new T.TorusGeometry(0.6,0.05,6,16), M('#a3ff12',{e:'#a3ff12',ei:1}), 0, 1.8, 0, ws);
-      F.targets.push({x, z:z+1.2, r:3.2, label:'🗿 Waystone to '+dest.name, kind:'portal', dest:dest.dest});
+      F.targets.push({x:px, z:pz+1.2, r:2.2, label:'🗿 Waystone to '+dest.name, kind:'portal', dest:dest.dest});
     });
   });
   if(window.RECIPES){
@@ -381,7 +388,7 @@ function roadRibbon(spec){
   const mesh=new T.Mesh(g, mat); mesh.name='roadRibbon'; mesh.userData.terrain=true; mesh.userData.road=spec.id; mesh.receiveShadow=true; return mesh;
 }
 function placeBridge(b){
-  const spec=ROADS.bridgeGeom({span:b.span, width:(ROADS.HALF||1.45)*2, tech:b.tech|0, style:b.style});
+  const spec=ROADS.bridgeGeom({span:b.span, width:(ROADS.HALF||1.45)*2, tech:b.tech|0, style:b.style, bays:b.bays});
   const g=new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(spec.pos,3));
   g.setIndex(spec.idx);
@@ -389,7 +396,8 @@ function placeBridge(b){
   const mat=new T.MeshLambertMaterial({color:spec.style==='arch'?'#8a877c':'#6a4a2a', depthWrite:true, transparent:false, side:T.FrontSide});
   const mesh=new T.Mesh(g, mat);
   mesh.position.set(b.x, b.y+ROADS.LIFT, b.z); mesh.rotation.y=b.yaw||0;
-  mesh.name='bridge'; mesh.userData.bridge=spec.style; mesh.userData.terrain=true; siteRoot.add(mesh);
+  mesh.name='bridge'; mesh.userData.bridge=spec.style; mesh.userData.bridgeId=b.id; mesh.userData.living=!!b.living; mesh.userData.terrain=true; siteRoot.add(mesh);
+  if(b.living){ [-0.45,0.45].forEach(x=>{ const eye=new T.Mesh(new T.SphereGeometry(0.22,8,6), new T.MeshBasicMaterial({color:'#ffd27a'})); eye.position.set(x, 0.72, 0.2); mesh.add(eye); }); }
 }
 function buildSite(){
   const id=F.id, st=F.stage, inf=F.info; const rnd=P.rngFor(P.seed,'site',id); const A=F.A;
@@ -419,7 +427,7 @@ function buildSite(){
   if(st>=3&&window.GROUNDED){
     const cs=st>=4?P.cityState(id,opt.guildId()):null;
     const prof=(st>=4?GROUNDED.civicProfile:GROUNDED.hamletProfile)({id, biome:inf.biome, gov:cs?cs.gov:'hamlet', power:cs?cs.power:1, guild:!!F.guild, clan:!!(cs&&cs.clan), sister:!!(cs&&cs.sister), rng:P.rngFor(P.seed,'civic',id)});
-    const blocks=[]; if(F.barrow) blocks.push({x:F.barrow.x,z:F.barrow.z,r:8}); if(F.waystone) blocks.push({x:F.L.x+3,z:F.L.z-2,r:2}); if(st>=4) blocks.push({x:A.x,z:A.z-10,r:14});
+    const blocks=[]; if(F.barrow) blocks.push({x:F.barrow.x,z:F.barrow.z,r:8}); if(F.waystone) blocks.push({x:F.L.x+3,z:F.L.z-2,r:2}); if(st>=4) blocks.push({x:A.x,z:A.z-10,r:6});
     const plan=GROUNDED.planSettlement({rng:rnd, anchor:A, city:st>=4, biome:inf.biome, heightAt, seaY:F.seaY, roadDist, nearestRoad, blocks, irrigationReach:prof.irrigationReach});
     F.settlement={form:plan.form, civic:plan.civic, farms:plan.farms, plots:plan.plots.length, culture:prof.culture, race:prof.race, arts:prof.arts, beast:prof.beast, reach:plan.reach, crest:prof.crest};
     plan.paths.forEach(p=>{ if(Math.hypot(p[2]-p[0],p[3]-p[1])>1.5) F.roads.push(p); });
@@ -448,7 +456,7 @@ function buildSite(){
     plan.farms.forEach(f=>F.targets.push({x:f.x,z:f.z,r:3.2,label:'🌾 '+f.crop+' · water probe '+f.waterM+' m · haul '+f.haul+' m',kind:'farm'}));
   }
   const lanes=F.roads.slice(mains.length);
-  if(lanes.length&&window.ROADS){ const built=ROADS.build(lanes, heightAt, {step:6, cap:40, sway:0, gap:100, seaY:F.seaY, id:(s,i)=>'lane-'+id+'-'+i});
+  if(lanes.length&&window.ROADS){ const built=ROADS.build(lanes, heightAt, {step:6, cap:40, sway:8, gap:100, seaY:F.seaY, roadSeed:roadSeed+'|lane|'+id, bridgeSeed:bridgeSeed+'|lane|'+id, id:(s,i)=>'lane-'+id+'-'+i});
     built.meshes.forEach(spec=>{ if(spec.kind==='ribbon'){ const rib=roadRibbon(spec); if(rib) siteRoot.add(rib); } }); }
   // city-state
   if(st>=4){ const cs=P.cityState(id,opt.guildId()); const stone=TX('stone_castle','#9a958a',3), dark=TX('stone_castle','#6e6a62',3); const h0=heightAt(A.x,A.z); const RW=72, segs=28;
@@ -486,7 +494,8 @@ function setFrame(id, guild){
   if(water){ root.remove(water); water=null; }
   if(F.seaY!=null){ water=new T.Mesh(new T.PlaneGeometry(1600,1600),new T.MeshLambertMaterial({color:'#2a6db5',transparent:true,opacity:0.82})); water.rotation.x=-Math.PI/2; water.position.y=F.seaY; water.userData.sw=true; root.add(water); }
   try{ buildSite(); }catch(err){ F.siteError=String(err&&err.message||err); }
-  if(F.seaY!=null&&!F.guild){ F.targets.push({x:22,z:8,r:4,label:'⚓ Dock',kind:'dock'}); F.targets.push({x:28,z:12,r:4,label:'🚢 Shipyard',kind:'yard'}); }
+  if(F.seaY!=null&&!F.guild){ F.targets.push({x:22,z:8,r:4,label:'⚓ Dock',kind:'dock'}); F.targets.push({x:28,z:12,r:4,label:'🚢 Shipyard',kind:'yard'});
+    if(window.CURVES){ F.shore=CURVES.shore(0,0,46,5,6,30); for(let i=1;i<F.shore.length;i++){ const a=F.shore[i-1], p=F.shore[i]; const mx=(a.x+p.x)/2, mz=(a.z+p.z)/2, sl=Math.hypot(p.x-a.x,p.z-a.z)||0.2; const sand=mk(new T.BoxGeometry(sl,0.16,1.6), TX('sand','#e6d7a4',2), mx, F.seaY+0.06, mz); sand.rotation.y=-Math.atan2(p.z-a.z,p.x-a.x); } } }
   lastPC=null; }
 function landing(){ const L=F.L; return {x:L.x, z:L.z}; }
 
@@ -592,7 +601,7 @@ window.SEEDWORLD={ CH, F, Q, stat, markDirty, baseHeightAt, roadDist, treeList, 
   biomeAt(x,z){ return cornerAt(Math.floor(x/CH),Math.floor(z/CH)).biome; },
   isVoidAt(x,z){ return chunkVoid(Math.floor(x/CH),Math.floor(z/CH)); }, setQuality(o){ Object.assign(Q,o); lastPC=null; },
   init(o){ opt=o; scene=o.scene; mats(); root=new T.Group(); root.userData.sw=true; scene.add(root); chunkRoot=new T.Group(); siteRoot=new T.Group(); root.add(chunkRoot); root.add(siteRoot); },
-  setFrame, heightAt, update, landing, clearChunks, get chunkCount(){ return chunks.size; }, toDir, regionAtLocal, study, seam, slopeGap, colorAt, vertexColor, meshHeight, treeChops, refreshTrees, setTreeGate,
+  setFrame, setSeeds, heightAt, update, landing, clearChunks, get chunkCount(){ return chunks.size; }, toDir, regionAtLocal, study, seam, slopeGap, colorAt, vertexColor, meshHeight, treeChops, refreshTrees, setTreeGate,
   animate(t){ const dt=lastAnim==null?0:Math.min(0.1,Math.max(0,t-lastAnim)); lastAnim=t; settle(dt); if(F.waystone) F.waystone.userData.rune.rotation.y=t*1.5; if(F.flag) F.flag.rotation.y=Math.sin(t*1.6)*0.25; },
   globe:{ G, build:buildGlobe, refresh:refreshGlobe, render:renderGlobe, pick, focus, hideLabels, select(id){ G.sel=id; selLines(); }, drag(dx,dy){ G.grp.rotation.y+=dx*0.005; G.grp.rotation.x=Math.max(-1.45,Math.min(1.45,G.grp.rotation.x+dy*0.005)); }, zoom(k){ G.dist=Math.max(1.55,Math.min(5,G.dist*k)); }, owners, relation } };
 })();
