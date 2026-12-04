@@ -32,11 +32,17 @@ function resolve(opt){
   if(win) return {ok:true, drop:'troll_blood', qty:1, hurt:0, line:'You stare. The troll blinks first and leaves a vial of blood.'};
   return {ok:false, drop:null, hurt:Math.min(6, 2+level), line:'The troll bonks your shield, giggles, and wanders off.'};
 }
+function telegraph(kind){
+  if(kind==='living') return 'The planks blink. Eyes open in the grain. This bridge is a troll.';
+  if(kind==='guard') return 'A troll waits under the bridge. The deck itself is only timber.';
+  return 'The bridge creaks. No one is home.';
+}
+function wakeLine(){ return 'The bridge stands up. It is a troll (SRD: 6d8+36, AC 16, regenerates 5). Fire or acid stops the regrowth.'; }
 function migrate(save){
   if(!save) return save;
   if(!save.roads) save.roads={bridge:null};
   return save;
 }
-root.TROLLS={CAP, chance, toll, meet, enter, resolve, migrate};
+root.TROLLS={CAP, chance, toll, meet, enter, resolve, telegraph, wakeLine, migrate};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.TROLLS;
 })(typeof window!=='undefined'?window:globalThis);

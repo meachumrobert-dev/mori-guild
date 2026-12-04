@@ -45,7 +45,18 @@ const ocean=ROADS.build([[0,0,900,0]], ()=>-2, {seaY:0, step:30, sway:0, cap:8})
 ok(ocean.bridges.length===0, 'a road that never finds the far bank does not lay a kilometer deck');
 ok(deck.style==='trestle', 'an ordinary crossing is a trestle, not a plaza');
 const crossings=ROADS.build([[0,0,90,0],[100,0,190,0],[0,100,90,100],[100,100,190,100]], x=>{ const u=x%100; return u<40?-1:3; }, {seaY:0, step:30, gap:100, cap:4, sway:0});
-ok(crossings.bridges.length>=4&&crossings.bridges[3].style==='plank'&&crossings.bridges[3].troll, 'some crossings are small troll bridges');
+ok(crossings.bridges.length>=4&&crossings.bridges[3].style==='plank'&&crossings.bridges[3].troll&&!crossings.bridges[3].living, 'some crossings are small bridges with a troll under them');
+let live=0, plain=0, guard=0;
+for(let i=0;i<80;i++){ const c=ROADS.crossing('span-'+i, i, 0); if(c.living) live++; else if(c.troll) guard++; else plain++; }
+ok(live>0&&live<12&&plain>20&&guard>0, 'a living bridge is rare; most spans are ordinary, and some keep a separate guard ('+live+' living, '+guard+' guarded, '+plain+' plain)');
+const same=ROADS.crossing('span-3', 3, 0);
+ok(same.living===ROADS.crossing('span-3', 3, 0).living&&!(same.living&&same.troll), 'the same bridge seed repeats, and a living deck is not also a guard');
+const TR=require('./js/trolls.js');
+ok(/planks blink/.test(TR.telegraph('living'))&&/under the bridge/.test(TR.telegraph('guard'))&&/creaks/.test(TR.telegraph()), 'a living bridge is telegraphed apart from the guard');
+global.window=global;
+require('./js/srd.js');
+const tr=global.SRD.MONSTERS.troll;
+ok(tr&&tr.ac===16&&tr.regen===5&&tr.hp==='6d8+36', 'the living bridge uses SRD troll stats');
 const plank=ROADS.bridgeGeom({span:8, width:3, style:'plank'});
 ok(plank.style==='plank'&&plank.idx.length>24, 'a troll bridge has a plank deck');
 

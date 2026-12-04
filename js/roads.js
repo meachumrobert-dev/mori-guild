@@ -84,6 +84,19 @@ function trollFor(seed, index){
   if(seed==null||seed==='') return (index%4)===3;
   return unit(hash(String(seed)+'|troll|'+index))<0.22;
 }
+/* A plank deck is just a small bridge. A guard waits under some of them.
+   A living bridge, the deck itself, is rare and never the same as the guard. */
+function crossing(seed, index, tech){
+  const style=styleFor(seed, index, tech);
+  if(seed==null||seed===''){
+    const guard=(index%4)===3;
+    const living=(index%19)===18;
+    return {style:guard&&!living?'plank':style, guard:guard&&!living, living:living, troll:guard&&!living};
+  }
+  const living=unit(hash(String(seed)+'|living|'+index))<0.06;
+  const guard=!living&&style==='plank'&&unit(hash(String(seed)+'|guard|'+index))<0.55;
+  return {style:style, guard:guard, living:living, troll:guard};
+}
 function grade(pts, opt){
   opt=opt||{};
   const slope=opt.maxSlope==null?MAX_SLOPE:opt.maxSlope;
@@ -180,11 +193,11 @@ function build(segs, heightAt, opt){
       const yaw=Math.atan2(run.x1-run.x0, run.z1-run.z0);
       const deck=span+2.4;
       const bays=Math.max(1, Math.round(deck/4));
-      const style=styleFor(opt.bridgeSeed, bridges.length, opt.tech|0);
-      const troll=style==='plank'||trollFor(opt.bridgeSeed, bridges.length);
+      const kind=crossing(opt.bridgeSeed, bridges.length, opt.tech|0);
       const b={id:'br-'+id+'-'+bridges.length, kind:'bridge', mesh:true, road:id, snap:true,
         x:(run.x0+run.x1)/2, z:(run.z0+run.z1)/2, y:Math.max(run.y0, run.y1),
-        span:deck, bays, piece:deck/bays, r:Math.max(3, span*0.35), yaw, tech:opt.tech|0, style, troll,
+        span:deck, bays, piece:deck/bays, r:Math.max(3, span*0.35), yaw, tech:opt.tech|0,
+        style:kind.style, troll:kind.troll, guard:kind.guard, living:kind.living,
         x0:run.x0, z0:run.z0, x1:run.x1, z1:run.z1};
       bridges.push(b);
       meshes.push(b);
@@ -271,6 +284,6 @@ function bridgeGeom(b){
   }
   return {style, pos, idx, span, width:w, bays, piece, snap:true};
 }
-root.ROADS={MAX_SLOPE, FILL, CUT, LIFT, HALF, SHOULDER, MAT, bend, at, meander, splineAt, samples, grade, lay, ribbon, sample, build, audit, earth, bridgeStyle, styleFor, trollFor, bridgeGeom};
+root.ROADS={MAX_SLOPE, FILL, CUT, LIFT, HALF, SHOULDER, MAT, bend, at, meander, splineAt, samples, grade, lay, ribbon, sample, build, audit, earth, bridgeStyle, styleFor, trollFor, crossing, bridgeGeom};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.ROADS;
 })(typeof window!=='undefined'?window:globalThis);

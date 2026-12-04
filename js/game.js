@@ -1136,13 +1136,32 @@ function collide(p, r){
 }
 function dungeonMove(p, nx, nz, r){ const D=dun; if(D.walk(nx+Math.sign(nx-p.x)*r, p.z)&&D.walk(nx,p.z)) p.x=nx; if(D.walk(p.x, nz+Math.sign(nz-p.z)*r)&&D.walk(p.x,nz)) p.z=nz; }
 const groundY=(x,z)=>{ let h=W.height(x,z); if(SW.F.seaY!=null) h=Math.max(h,SW.F.seaY); const w=TF.waterAt(x,z); if(w!=null&&w-0.7>h) h=w-0.7; return h; }; // wade, don't sink, in Mori's lakes
-function noteBridge(){ if(!window.TROLLS||!SW.F||!SW.F.bridges) return; if(!S.roads) S.roads={bridge:null}; const hit=TROLLS.enter(player.pos, SW.F.bridges, S.roads); if(!hit) return;
-  const level=stageOf(curRegion()); const meet=hit.troll?{name:'Bridge troll', level, toll:TROLLS.toll(level), canPay:true, drop:'troll_blood'}:TROLLS.meet(()=>Math.random(), level); if(!meet){ log('The bridge creaks. No one is home.'); return; }
-  const pay=meet.canPay?'<button id="trollPay">Pay '+meet.toll+' gold</button>':'';
-  modal('<h3>'+meet.name+'</h3><p>A troll sits on the planks and offers a riddle instead of a fight. Region level '+level+'.</p><div class="row">'+pay+'<button id="trollFight">Stand your ground</button></div>', card=>{
-    const done=choice=>{ const res=TROLLS.resolve({choice, level, gold:S.gold|0, rng:Math.random}); if(choice==='pay'&&res.ok) S.gold-=res.paid; if(res.drop){ if(!S.reag) S.reag={}; S.reag[res.drop]=(S.reag[res.drop]||0)+(res.qty||1); } if(res.hurt) S.hp=Math.max(1, S.hp-res.hurt); log(res.line||res.why||'The troll shrugs.'); closeModal(); save(); };
-    const a=card.querySelector('#trollPay'); if(a) a.onclick=()=>done('pay'); const f=card.querySelector('#trollFight'); if(f) f.onclick=()=>done('fight');
-  });
+function searsTroll(){ const w=S.inv.find(i=>i.equipped&&(i.kind==='weapon'||i.kind==='thrown')); const name=((w&&w.name)||'')+' '+((w&&w.spells)||[]).join(' '); return /flam|fire|acid/i.test(name); }
+function wakeLiving(b){ if(!b||!window.SRD) return; if(S.roads.awake===b.id) return; S.roads.awake=b.id;
+  log(TROLLS.wakeLine());
+  const mon=SRD.makeMonster('troll'); if(SRD.scaleMonster) SRD.scaleMonster(mon, Math.max(1, stageOf(curRegion())));
+  const g=W.creatureMesh(mon); const y=SW.heightAt?SW.heightAt(b.x,b.z):0; g.position.set(b.x,y,b.z); g.name='living-bridge'; scene.add(g);
+  const c={key:'live_'+b.id, kind:'troll', m:mon, g, x:b.x, z:b.z, hx:b.x, hz:b.z, alive:true, ag:true, cd:0.5, hit:0, wt:0, tx:b.x, tz:b.z, regen:mon.regen||5, regenT:0, livingBridge:b.id, critter:true, room:-1};
+  if(window.GATHERING&&GATHERING.crit) GATHERING.crit.push(c);
+  if(SW.siteRoot) SW.siteRoot.traverse(o=>{ if(o.userData&&o.userData.living) o.userData.wake=1; });
+}
+function pulseLiving(){ if(!SW.siteRoot) return; const t=clockT||0; SW.siteRoot.traverse(o=>{ if(!o.userData||!o.userData.living||!o.position) return; if(o.userData.baseY==null) o.userData.baseY=o.position.y; const amp=o.userData.wake?0.28:0.05; o.position.y=o.userData.baseY+Math.sin(t*(o.userData.wake?4:2))*amp; if(o.userData.wake) o.rotation.z=Math.sin(t*3)*0.06; }); }
+function noteBridge(dt){ if(!window.TROLLS||!SW.F||!SW.F.bridges) return; if(!S.roads) S.roads={bridge:null};
+  const bridges=SW.F.bridges;
+  const close=bridges.find(b=>b&&b.living&&Math.hypot(player.pos.x-b.x, player.pos.z-b.z)<(b.r||7)+5);
+  if(close&&S.roads.told!==close.id){ S.roads.told=close.id; log(TROLLS.telegraph('living')); }
+  pulseLiving();
+  if(window.GATHERING&&GATHERING.crit) GATHERING.crit.forEach(c=>{ if(!c.alive||!(c.regen>0)) return; c.regenT=(c.regenT||0)+(dt||0); if(c.regenT<3) return; c.regenT=0; if(c.burned){ c.burned=false; return; } const before=c.m.hp; c.m.hp=Math.min(c.m.max||c.m.hp, c.m.hp+c.regen); if(c.m.hp>before) log(c.m.name+' knits (+'+c.regen+'). Fire or acid stops it.'); });
+  const hit=TROLLS.enter(player.pos, bridges, S.roads); if(!hit) return;
+  const level=stageOf(curRegion());
+  if(hit.living){ wakeLiving(hit); return; }
+  if(!hit.troll) return;
+  const meet={name:'Bridge troll', level, toll:TROLLS.toll(level), canPay:true, drop:'troll_blood'};
+    const pay='<button id="trollPay">Pay '+meet.toll+' gold</button>';
+    modal('<h3>'+meet.name+'</h3><p>'+TROLLS.telegraph('guard')+' Region level '+level+'. Pay the toll, or stare it down.</p><div class="row">'+pay+'<button id="trollFight">Stand your ground</button></div>', card=>{
+      const done=choice=>{ const res=TROLLS.resolve({choice, level, gold:S.gold|0, rng:Math.random}); if(choice==='pay'&&res.ok) S.gold-=res.paid; if(res.drop){ if(!S.reag) S.reag={}; S.reag[res.drop]=(S.reag[res.drop]||0)+(res.qty||1); } if(res.hurt) S.hp=Math.max(1, S.hp-res.hurt); log(res.line||res.why||'The troll shrugs.'); closeModal(); save(); };
+      const a=card.querySelector('#trollPay'); if(a) a.onclick=()=>done('pay'); const f=card.querySelector('#trollFight'); if(f) f.onclick=()=>done('fight');
+    });
 }
 function updatePlayer(dt){
   let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x, iz=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y;
@@ -1308,6 +1327,7 @@ function attack(){ if(crOpen||atkCd>0) return;
   const crit=threatened&&(window.GEAR?GEAR.confirmCrit(r, st.threat, confirm, st.atk, best.m.ac):(confirm+st.atk)>=best.m.ac);
   let dmg=SRD.dice(st.die||'1d8')+st.dmg; if(crit) dmg*=2;
   best.m.hp-=dmg; best.hit=0.25; best.threat=(best.threat||0)+1;
+  if(best.regen&&searsTroll()){ best.burned=true; log('The wound does not close.'); }
   if(window.STATIONS){ const w=S.inv.find(i=>i.equipped&&i.kind==='weapon'); if(w) STATIONS.wearItem(w,1); }
   showRoll(r,'d20 '+r+' + '+st.atk+' = '+tot+' vs AC '+best.m.ac+(crit?' · confirm '+confirm:'')+' — <b>'+(crit?'CRITICAL! ':'hit')+'</b> '+dmg+' dmg',crit?'crit':'');
   if(best.m.hp<=0) killMob(best, mode==='dungeon');
@@ -1643,7 +1663,7 @@ function step(dt){ phaseN++; const heavy={plan:window.POWER?POWER.framePlan(phas
     const bi=$('bInteract'); if(bi) bi.classList.toggle('hot',!!curTarget);
     return;
   }
-  updatePlayer(dt); if(mode==='world') noteBridge(); GATHERING.update(dt); CLAN.update(dt); if(mode==='world'){ NPCS.update(dt); DREADLORD.update(dt); } npcWatch();
+  updatePlayer(dt); if(mode==='world') noteBridge(dt); GATHERING.update(dt); CLAN.update(dt); if(mode==='world'){ NPCS.update(dt); DREADLORD.update(dt); } npcWatch();
   if(mode==='dungeon') updateDungeon(dt); else { if(heavy.plan.world) SW.update(player.pos.x,player.pos.z, heavy.plan.chunk); if(heavy.plan.build) TF.update(dt,player.pos.x,player.pos.z); if(heavy.plan.world) IMPOSTORS.update(); townT-=dt; if(townT<=0){ townT=1; setTownVisible(atGuild()); } }
   // targets
   const tg=mode==='world'?worldTargets():dungeonTargets(); curTarget=null; let bd=1e9;

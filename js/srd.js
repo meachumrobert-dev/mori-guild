@@ -43,7 +43,8 @@ const MONSTERS={
   magmin:   {name:'Magmin',         hp:'2d8+2', ac:16, atk:3, dmg:'1d6',   color:'#e06020', size:0.7, speed:2.4, xp:3, shape:'folk', type:'elemental'},
   azer:     {name:'Azer',           hp:'2d8+2', ac:16, atk:4, dmg:'1d8+1', color:'#c45a28', size:0.85, speed:2.2, xp:3, shape:'folk', type:'elemental'},
   salamander:{name:'Salamander',    hp:'7d8+14',ac:18, atk:9, dmg:'1d8+2', color:'#e07030', size:1.3, speed:2.4, xp:6, shape:'folk', type:'elemental'},
-  fireelem: {name:'Fire Elemental', hp:'8d8+16', ac:17, atk:8, dmg:'2d6',  color:'#ff5a1a', size:1.8, speed:2.6, xp:8, shape:'elemental', type:'elemental'}
+  fireelem: {name:'Fire Elemental', hp:'8d8+16', ac:17, atk:8, dmg:'2d6',  color:'#ff5a1a', size:1.8, speed:2.6, xp:8, shape:'elemental', type:'elemental'},
+  troll:    {name:'Troll',          hp:'6d8+36', ac:16, atk:9, dmg:'1d6+6', color:'#5a7a48', size:1.9, speed:2.2, xp:6, shape:'folk', type:'giant', regen:5}
 };
 /* SRD templates applied to creatures: tint, aura and stat adjustments */
 const TEMPLATES={
