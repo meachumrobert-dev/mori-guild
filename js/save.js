@@ -1,10 +1,11 @@
 /* Versioned saves. An old local save keeps every field it already had.
-   saveV 4 adds road and bridge seeds, dungeon resume fields, and a codex shape.
-   Hard reset rolls a new world. Mori's memory, what you have learned, and the
-   Codex live in a separate store and come back, unless you forget everything. */
+   saveV 5 adds road and bridge seeds, dungeon resume fields, and a codex shape.
+   Hard reset rolls a new world. What Mori knows about the player, and general
+   knowledge, come back. Places, NPCs, quests, stories and claims are filed as
+   a previous world. Forget everything erases that store too. */
 (function(root){
 'use strict';
-const VERSION=4;
+const VERSION=5;
 const MIND_KEY='mori_guild3d_mind';
 const MIND=['memBook','bonds','npcMem','lore','codex','alchemy'];
 function clone(v){ return v===undefined?undefined:JSON.parse(JSON.stringify(v)); }
@@ -58,16 +59,87 @@ function migrate(save, raw){
   save.saveV=VERSION;
   return save;
 }
+const PLAYER_SRC={player:1, learn:1, name:1};
+const WORLD_WORD=/\b(square|town|towns|village|city|bridge|road|claim|claims|quest|quests|story|stories|guildhold|undercroft|gravenmoor|havenwall|oswin|pell|merra|grizzik|tamsin|lark|vesk|korrin|dagna|brakka|sefa|tobin|wren)\b/i;
+function isPlayerMem(m, id){
+  if(!m) return false;
+  const src=String(m.src||'');
+  if(PLAYER_SRC[src]) return true;
+  if(/quest|gift|place|story|claim|npc/.test(src)) return false;
+  if(WORLD_WORD.test(String(m.text||''))) return false;
+  if(id&&id!=='mori'&&id!=='player'&&id!=='you') return false;
+  return true;
+}
+function claimsOf(save){
+  if(!save) return null;
+  const c={};
+  if(save.land) c.land=clone(save.land);
+  if(save.legend) c.legend=clone(save.legend);
+  if(save.village){
+    const towns=save.village.towns?Object.keys(save.village.towns):[];
+    if(towns.length||save.village.claims) c.village={towns:towns, claims:clone(save.village.claims)||null};
+  }
+  return Object.keys(c).length?c:null;
+}
+function partWorld(src){
+  src=src||{};
+  if(src.parted&&src.previous) return src;
+  const keptBook={}, keptBonds={};
+  const stories=[];
+  const book=src.memBook||{};
+  Object.keys(book).forEach(id=>{
+    (book[id]||[]).forEach(m=>{
+      if(isPlayerMem(m, id)){ if(!keptBook[id]) keptBook[id]=[]; keptBook[id].push(clone(m)); }
+      else stories.push(Object.assign(clone(m)||{}, {npc:id, world:'previous'}));
+    });
+  });
+  const bonds=src.bonds||{};
+  const oldBonds={};
+  Object.keys(bonds).forEach(id=>{
+    if(id==='mori'||id==='player') keptBonds[id]=clone(bonds[id]);
+    else oldBonds[id]=clone(bonds[id]);
+  });
+  const previous={
+    label:'a previous world',
+    seed:src.seed||null,
+    npcs:clone(src.npcMem)||{},
+    bonds:oldBonds,
+    quests:clone(src.quests)||null,
+    claims:clone(src.claims)||null,
+    lore:clone(src.lore)||{},
+    stories:stories
+  };
+  return {parted:true, v:VERSION, memBook:keptBook, bonds:keptBonds, alchemy:clone(src.alchemy), codex:clone(src.codex), moriMem:clone(src.moriMem)||{}, previous:previous};
+}
 function mindOf(save){
   const m={v:VERSION};
   MIND.forEach(k=>{ if(save&&save[k]!==undefined) m[k]=clone(save[k]); });
   return m;
 }
+function packReset(save){
+  const m=mindOf(save);
+  if(!save) return m;
+  if(save.quests) m.quests=clone(save.quests);
+  const claims=claimsOf(save);
+  if(claims) m.claims=claims;
+  if(save.seed) m.seed=save.seed;
+  if(save.moriMem) m.moriMem=clone(save.moriMem);
+  return m;
+}
 function applyMind(save, mind){
   if(!save||!mind||typeof mind!=='object') return save;
-  MIND.forEach(k=>{ if(mind[k]!==undefined) save[k]=clone(mind[k]); });
+  const parted=partWorld(mind);
+  save.memBook=clone(parted.memBook)||{};
+  save.bonds=clone(parted.bonds)||{};
+  if(parted.alchemy) save.alchemy=clone(parted.alchemy);
+  if(parted.codex) save.codex=clone(parted.codex);
+  save.moriMem=Object.assign({}, save.moriMem||{}, clone(parted.moriMem)||{});
+  save.npcMem={};
+  save.lore={};
+  save.previousWorld=clone(parted.previous);
+  save.newMap=true;
   return save;
 }
-root.SAVE={VERSION, MIND_KEY, MIND, migrate, mindOf, applyMind, codexOf};
+root.SAVE={VERSION, MIND_KEY, MIND, migrate, mindOf, packReset, applyMind, partWorld, codexOf, isPlayerMem};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.SAVE;
 })(typeof window!=='undefined'?window:globalThis);
