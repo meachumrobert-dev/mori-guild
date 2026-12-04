@@ -410,10 +410,11 @@ function bench(scene){
   g.userData.rune=rune; return g;
 }
 /* Town streets use the same ribbon as the wilderness road. One mesh each. No second gravel pass. */
-function roads(scene,hf){
+function roads(scene,hf,opt){
   if(!window.ROADS||!window.TOWNPLAN) return null;
+  opt=opt||{};
   const plan=TOWNPLAN.guild();
-  const built=ROADS.build(plan.streets, hf||height, {step:4, cap:20, sway:0, gap:100, id:(s,i)=>'town-'+i});
+  const built=ROADS.build(plan.streets, hf||height, {step:4, cap:28, sway:opt.sway==null?12:opt.sway, roadSeed:opt.roadSeed, bridgeSeed:opt.bridgeSeed, gap:100, id:(s,i)=>'town-'+i});
   const g=new T.Group(); g.name='townRoads'; scene.add(g);
   built.meshes.forEach(spec=>{
     if(spec.kind!=='ribbon') return;

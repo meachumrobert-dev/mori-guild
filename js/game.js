@@ -21,9 +21,11 @@ function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false)
 const DYES=[{name:'Gothic Rose',hex:'#ff4d6d'},{name:'Holo Pink',hex:'#ff8af0'},{name:'Obsidian Black',hex:'#1a1a1f'},{name:'Legion Cyan',hex:'#22d3ee'},{name:'Void Purple',hex:'#8b5cf6'},{name:'Mori Lime',hex:'#a3ff12'},{name:'Guild Gold',hex:'#facc15'},{name:'Ectoplasm',hex:'#7fffd4'},{name:'Starter White',hex:'#efe6d2'},{name:'Starter Brown',hex:'#6b4a2b'}];
 const TEMPLATES=['Armor: Base','Hair: Wolfcut','Leather: Corset','Armor: Pauldron','Boots: Stomper','Tape: Star Measure'];
 const INSTRUMENTS=['Lute: Lament','Drum: Heartbeat','Synth: Hologram'];
-function freshState(){ return {v:1, life:0, larpy:3, gold:60, herbs:1, ore:0, timber:0, hp:20, inv:[{id:'band_starter',name:'Linen Bandage',cat:'Bandage',kind:'bandage',value:1,fx:{hot:{pps:1,dur:8},healCheck:true}},{id:'p1',name:'Grey Recovery Draught',cat:'Potion',kind:'potion',tier:'grey',bonus:0,value:40,fx:{hot:{pps:3,dur:12}}},{id:'p2',name:'Potion of Cure Light Wounds',cat:'Potion',kind:'potion',bonus:0,value:50,fx:{heal:'1d8+1'}}], dyes:['Holo Pink','Void Purple','Obsidian Black','Starter White','Starter Brown'], templates:['Armor: Base','Hair: Wolfcut'], instruments:[],
-  outpost:{}, structs:[], jobs:[], trust:true, builds:0, clock:40, player:{x:0,z:8,yaw:0}, hatEgg:false, blue:false, buffs:{}, clears:0, nid:1, follower:false, planIdx:0, crafted:0, house:null, crafting:[], xpSpent:0, seed:'mori', worlds:{}, at:null, sugN:0}; }
-let S=Object.assign(freshState(), store.get(SAVE_KEY)||{});
+function freshState(){ const rolled=window.NEWWORLD?NEWWORLD.roll():{seed:'mori', roadSeed:'mori:road', bridgeSeed:'mori:bridge'}; return {v:1, life:0, larpy:3, gold:60, herbs:1, ore:0, timber:0, hp:20, inv:[{id:'band_starter',name:'Linen Bandage',cat:'Bandage',kind:'bandage',value:1,fx:{hot:{pps:1,dur:8},healCheck:true}},{id:'p1',name:'Grey Recovery Draught',cat:'Potion',kind:'potion',tier:'grey',bonus:0,value:40,fx:{hot:{pps:3,dur:12}}},{id:'p2',name:'Potion of Cure Light Wounds',cat:'Potion',kind:'potion',bonus:0,value:50,fx:{heal:'1d8+1'}}], dyes:['Holo Pink','Void Purple','Obsidian Black','Starter White','Starter Brown'], templates:['Armor: Base','Hair: Wolfcut'], instruments:[],
+  outpost:{}, structs:[], jobs:[], trust:true, builds:0, clock:40, player:{x:0,z:8,yaw:0}, hatEgg:false, blue:false, buffs:{}, clears:0, nid:1, follower:false, planIdx:0, crafted:0, house:null, crafting:[], xpSpent:0, seed:rolled.seed, roadSeed:rolled.roadSeed, bridgeSeed:rolled.bridgeSeed, worlds:{}, at:null, sugN:0}; }
+const savedState=store.get(SAVE_KEY)||null;
+let S=Object.assign(freshState(), savedState||{});
+if(savedState){ if(!savedState.roadSeed) S.roadSeed=S.seed+':road'; if(!savedState.bridgeSeed) S.bridgeSeed=S.seed+':bridge'; }
 S.inv.forEach(i=>{ if(i.mw&&i.cat==='Forged'&&i.kind==='weapon'&&i.bonus===1) i.bonus=0; }); // v3.1: masterwork weapons are +1 to hit only
 if(!S.v32){ S.v32=1; // v3.2: SRD armor AC by type (no double-counted enhancement / masterwork), shields are their own slot, 1 gold = 1 gp
   S.inv.forEach(i=>{ if(i.cat==='Forged'&&i.kind==='armor'&&/Chain Shirt/.test(i.name)) i.bonus=0; if(i.cat==='Forged'&&i.kind==='shield'&&i.fx) delete i.fx.ac;
@@ -111,9 +113,11 @@ function perfLine(){ const i=renderer.info, ts=TF.stats(); return PERF.ema.toFix
 applyQuality(PERF.q);
 const atGuild=()=>S.at==null;
 function curRegion(){ return atGuild()?guildId:S.at; }
+if(window.SEEDWORLD&&SEEDWORLD.setSeeds) SEEDWORLD.setSeeds(S.roadSeed, S.bridgeSeed);
 SW.setFrame(curRegion(), atGuild());
 W.fence(scene,colliders);
-const guildRoads=W.roads?W.roads(scene):null;
+let guildRoads=W.roads?W.roads(scene, null, {roadSeed:S.roadSeed, bridgeSeed:S.bridgeSeed}):null;
+function relaidTown(){ if(!W.roads) return; const old=scene.children.filter(o=>o.name==='townRoads'); old.forEach(o=>scene.remove(o)); if(window.SEEDWORLD&&SEEDWORLD.setSeeds) SEEDWORLD.setSeeds(S.roadSeed, S.bridgeSeed); guildRoads=W.roads(scene, null, {roadSeed:S.roadSeed, bridgeSeed:S.bridgeSeed}); }
 if(W.expandTown) W.expandTown(scene);
 const hall=W.guildHall(scene); colliders.boxes.push({x:0,z:-12,hw:5.6,hd:3.3,yaw:0,name:'hall'});
 const doll=W.moriDoll(scene); colliders.circles.push({x:W.STATIONS.doll.x,z:W.STATIONS.doll.z,r:1.6});
@@ -892,7 +896,7 @@ function bindVillage(root){
   root.querySelectorAll('[data-distill]').forEach(b=>b.onclick=()=>{ if(!window.RECIPES) return; const app=(root.querySelector('#alembic')||{}).value||'distillery'; const r=RECIPES.distill(S.reag, app); log(r.ok?'Distilled '+r.qty+' '+r.name+'.':r.why); save(); renderVillage('elderP'); });
   root.querySelectorAll('[data-taste]').forEach(b=>b.onclick=()=>{ const r=RECIPES.taste(S, b.dataset.taste); log(r.ok?(r.learned?'You taste '+r.learned+'. ('+r.era+')':'You already know what this '+r.era.toLowerCase()+' can tell you.'):r.why); save(); renderVillage('elderP'); });
 }
-$('bGlobe').onclick=()=>{ globeOpen?closeGlobe():openGlobe(); }; if($('bNewWorld')) $('bNewWorld').onclick=()=>{ document.body.classList.remove('menu'); const typed=$('seedIn')&&$('seedIn').value; newWorld(String(typed||S.seed||'').trim()); }; $('bHelp').onclick=help; if($('bTablet')) $('bTablet').onclick=()=>openTablet(); if($('bCull')) $('bCull').onclick=()=>{ if(window.OCCLUSION){ OCCLUSION.stats.debug=!OCCLUSION.stats.debug; log(OCCLUSION.stats.debug?'Cull counts on.':'Cull counts off.'); } }; $('bReset').onclick=()=>{ if(confirm('Reset the Guild? This erases your save (characters you made are kept).')){ window.__resetting=true; releaseBag(); store.del(SAVE_KEY); location.reload(); } };
+$('bGlobe').onclick=()=>{ globeOpen?closeGlobe():openGlobe(); }; if($('bNewWorld')) $('bNewWorld').onclick=()=>{ document.body.classList.remove('menu'); newWorld(); }; $('bHelp').onclick=help; if($('bTablet')) $('bTablet').onclick=()=>openTablet(); if($('bCull')) $('bCull').onclick=()=>{ if(window.OCCLUSION){ OCCLUSION.stats.debug=!OCCLUSION.stats.debug; log(OCCLUSION.stats.debug?'Cull counts on.':'Cull counts off.'); } }; $('bReset').onclick=()=>{ if(confirm('Reset the Guild? This erases your save and rolls a new world, with new road and bridge seeds. Characters you made are kept. A seed you have used can be replayed from the globe.')){ rememberWorld(); window.__resetting=true; releaseBag(); store.del(SAVE_KEY); location.reload(); } };
 function ensureTablet(){ if(!S.inv.some(i=>i.kind==='tablet')){ const tab={id:'obsidian_tablet', name:'Obsidian Tablet', cat:'Relic', kind:'tablet', value:2, end:'store', note:'A dark glassy tablet. The runes wait for a yes.'}; if(window.EFFECTS) EFFECTS.price(tab); S.inv.push(tab); } if(!S.tablet) S.tablet={approved:[]}; }
 let tabletDraft=null, tabletResult=null;
 function tabletSlots(){ const h=hereCity(); return {ruler:h.ruler||'The Guild Charter (Seedkeeper Mori)', name:h.name||'Guildhold', motto:h.motto||'', gov:h.govName||'Guild Charter', race:h.race||'', region:h.region||'', arts:''}; }
@@ -1495,7 +1499,9 @@ function cityModal(id){ if(!SW.globe.G.mesh) SW.globe.build(); else if(globeDirt
 function renderSeedPanel(){ const b=$('seedBody'); if(!b) return; const G=SW.globe.G; const sel=G.sel; const n=programmedCount(); const cities=(G.cities||[]); const ex=Object.keys(WD().exp).length;
   let h='<div class="sec">World Seed</div><div class="row"><button id="seedNew" class="pri">New World</button><button id="seedRevert">Revert world</button></div>';
   h+='<div class="row"><input id="seedIn" type="text" value="'+String(S.seed).replace(/"/g,'')+'" style="flex:1;min-width:0"><button id="seedApply">Apply</button><button id="seedRand">🎲 Randomize</button></div>';
-  h+='<div class="small">Same seed → same planet, every time. Radius <b>3,185 km</b> (¼ of Earth\'s surface area). '+PL.COUNT+' regions of ~'+Math.round(PL.RADIUS_KM*Math.PI/2/PL.N)+' km. Only the seed and Mori\'s progress are saved; terrain, biomes and names are recomputed.</div>';
+  h+='<div class="small">New World rolls a fresh world seed, plus its own road seed and bridge seed. Type a seed and Apply to replay that planet. Radius <b>3,185 km</b>. '+PL.COUNT+' regions. Mori still builds in front of you.</div>';
+  const remembered=recallAll();
+  if(remembered.length) h+='<div class="row">'+remembered.map(m=>'<button type="button" data-replay="'+String(m.seed).replace(/"/g,'')+'">Replay '+String(m.seed).replace(/</g,'')+'</button>').join('')+'</div>';
   h+='<div class="row small"><span class="chip">🌱 '+n+'/'+PL.COUNT+' programmed ('+(n/PL.COUNT*100).toFixed(1)+'%)</span><span class="chip">▦ '+(PL.COUNT-n)+' void</span><span class="chip">⚑ '+cities.length+' city-states</span><span class="chip">👣 '+ex+' explored</span></div>';
   if(sel>=0){ const inf=PL.regionInfo(sel), st=stageOf(sel); const own=G.own&&G.own.get(sel);
     h+='<div class="sec">Selected region</div><div><b>'+inf.name+'</b>'+(sel===guildId?' · 🏛 the Guild (start point)':'')+'</div><div class="small">'+(st?PL.BIOMES[inf.biome].name:'Unprogrammed void')+' · '+inf.lat.toFixed(1)+'°, '+inf.lon.toFixed(1)+'° · '+(st?(inf.e>0?Math.round(inf.e)+' m above sea':Math.round(-inf.e)+' m deep'):'no data yet')+'</div>';
@@ -1513,27 +1519,39 @@ function renderSeedPanel(){ const b=$('seedBody'); if(!b) return; const G=SW.glo
   const pm=$('powerMode'); if(pm) pm.onchange=()=>{ POWER.setMode(pm.value); PERF.auto=pm.value==='auto'; applyQuality(POWER.framePlan(0).qualityMax, 'power '+pm.value); renderSeedPanel(); };
   const ph=$('phoneOn'); if(ph) ph.onchange=()=>{ try{ localStorage.setItem('mori.phone', ph.checked?'on':'off'); }catch(e){} refreshPhone(); };
   $('seedApply').onclick=()=>applySeed($('seedIn').value); $('seedRand').onclick=()=>applySeed(PL.randomSeed());
-  if($('seedNew')) $('seedNew').onclick=()=>newWorld($('seedIn').value);
+  if($('seedNew')) $('seedNew').onclick=()=>newWorld();
+  b.querySelectorAll('[data-replay]').forEach(btn=>btn.onclick=()=>applySeed(btn.dataset.replay));
   if($('seedRevert')) $('seedRevert').onclick=()=>revertWorld();
   if($('seedQ')) $('seedQ').onclick=()=>{ queueJob('seed',sel); log('Queued for Mori: '+jobLabel({kind:'seed',what:sel})); renderSeedPanel(); };
   if($('seedGo')) $('seedGo').onclick=()=>travelTo(sel); if($('seedCity')) $('seedCity').onclick=()=>cityModal(sel);
   $('seedHome').onclick=()=>travelTo(guildId); $('seedClose').onclick=closeGlobe;
   b.querySelectorAll('[data-city]').forEach(x=>x.onclick=()=>{ const id=+x.dataset.city; SW.globe.select(id); SW.globe.focus(id); renderSeedPanel(); }); }
-function applySeed(v){ v=String(v||'').trim().slice(0,40); if(!v||v===S.seed) return; if(!confirm('Switch the World Seed to "'+v+'"? This makes a different planet. Progress on "'+S.seed+'" is kept and comes back if you switch back.')) return;
+function rememberWorld(){ try{ const prev=JSON.parse(localStorage.getItem('mori.seeds')||'[]').filter(p=>p&&p.seed&&p.seed!==S.seed); prev.unshift({seed:S.seed, roadSeed:S.roadSeed, bridgeSeed:S.bridgeSeed}); localStorage.setItem('mori.seeds', JSON.stringify(prev.slice(0,8))); }catch(e){} }
+function recall(seed){ try{ return JSON.parse(localStorage.getItem('mori.seeds')||'[]').find(p=>p&&p.seed===seed)||null; }catch(e){ return null; } }
+function recallAll(){ try{ return JSON.parse(localStorage.getItem('mori.seeds')||'[]').filter(p=>p&&p.seed); }catch(e){ return []; } }
+function bindSeeds(){ if(window.SEEDWORLD&&SEEDWORLD.setSeeds) SEEDWORLD.setSeeds(S.roadSeed, S.bridgeSeed); relaidTown(); }
+function applySeed(v){ v=String(v||'').trim().slice(0,40); if(!v||v===S.seed) return; if(!confirm('Replay the World Seed "'+v+'"? Progress on "'+S.seed+'" is kept and comes back if you switch back.')) return;
+  rememberWorld();
   tfFinishCur(); jobs=jobs.filter(j=>j.kind!=='seed'&&j.kind!=='tf'); if(curJob&&curJob.kind==='seed'){ curJob=null; mori.path=[]; }
-  TF.reset(); S.seed=v; PL.setSeed(v); guildId=PL.startRegion(); WD(); S.at=null; SW.globe.G.sel=guildId; SW.globe.build(); globeDirty=false;
-  log('🌍 New World Seed "'+v+'". The Guild now stands in '+PL.regionInfo(guildId).name+'.'); const wasOpen=globeOpen; travelTo(guildId,true); if(wasOpen) openGlobe(); }
+  const mem=recall(v)||{};
+  TF.reset(); S.seed=v; S.roadSeed=mem.roadSeed||(v+':road'); S.bridgeSeed=mem.bridgeSeed||(v+':bridge'); PL.setSeed(v); guildId=PL.startRegion(); WD(); S.at=null; SW.globe.G.sel=guildId; SW.globe.build(); globeDirty=false;
+  bindSeeds();
+  log('🌍 World Seed "'+v+'". Roads '+S.roadSeed+'. Bridges '+S.bridgeSeed+'. The Guild stands in '+PL.regionInfo(guildId).name+'.'); const wasOpen=globeOpen; travelTo(guildId,true); if(wasOpen) openGlobe(); }
 function adoptWorld(next){ if(!window.NEWWORLD) return; NEWWORLD.install(S, next); tfFinishCur(); jobs=[]; if(curJob){ curJob=null; mori.path=[]; } if(window.TF) TF.reset();
   if(!Number.isFinite(S.clock)) S.clock=40;
   if(window.EFFECTS){ EFFECTS.scrub(S.buffs||(S.buffs={})); EFFECTS.rings(S.inv||[]); }
   clearStreaks();
   if(window.TAGS) TAGS.clear(_itemTag);
   releaseBag();
+  if(!S.roadSeed) S.roadSeed=S.seed+':road'; if(!S.bridgeSeed) S.bridgeSeed=S.seed+':bridge';
   PL.setSeed(S.seed||'mori'); guildId=PL.startRegion(); if(!S.worlds) S.worlds={}; WD(); S.at=null; SW.globe.G.sel=guildId; try{ SW.globe.build(); }catch(e){} globeDirty=false;
+  bindSeeds();
   if(S.greet) addChat('mo', S.greet); log(S.greet||'The world is set.'); travelTo(guildId, true); try{ refreshFrameAt(); }catch(e){ log('The ground layer stumbled. A lit floor stays under you.'); } if(globeOpen) renderSeedPanel(); }
-function newWorld(v){ if(!window.NEWWORLD) return; v=String(v||'').trim(); if(!v){ log('Type a seed name first.'); return; }
-  if(!confirm('New World "'+v+'"? Your pack, skills, and gold stay. This world is backed up and can be reverted. Nothing is wiped unless you confirm.')) return;
-  const r=NEWWORLD.apply(S, v, {confirm:true}); if(!r.ok){ log(r.why||'The new world was not made.'); return; } adoptWorld(r.save); }
+function newWorld(v){ if(!window.NEWWORLD) return; const typed=String(v||'').trim();
+  const picked=typed?NEWWORLD.replay(Object.assign({seed:typed}, recall(typed)||{})):NEWWORLD.roll();
+  if(!confirm((typed?'Replay "':'New world "')+picked.seed+'"? Your pack, skills, and gold stay. This world is backed up. The roads and bridges get their own seeds. Mori still builds in front of you.')) return;
+  rememberWorld();
+  const r=NEWWORLD.apply(S, picked.seed, {confirm:true, roadSeed:picked.roadSeed, bridgeSeed:picked.bridgeSeed}); if(!r.ok){ log(r.why||'The new world was not made.'); return; } adoptWorld(r.save); }
 function revertWorld(){ if(!window.NEWWORLD) return; if(!S.worldBackup){ log('There is no backed-up world to restore.'); return; }
   if(!confirm('Put the backed-up world back? Your pack stays. This also needs a yes.')) return;
   const r=NEWWORLD.revert(S, {confirm:true}); if(!r.ok){ log(r.why||'The backup stayed put.'); return; } adoptWorld(r.save); }
