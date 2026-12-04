@@ -25,7 +25,7 @@ function freshState(){ const rolled=window.NEWWORLD?NEWWORLD.roll():{seed:'mori'
   outpost:{}, structs:[], jobs:[], trust:true, builds:0, clock:40, player:{x:0,z:8,yaw:0}, hatEgg:false, blue:false, buffs:{}, clears:0, nid:1, follower:false, planIdx:0, crafted:0, house:null, crafting:[], xpSpent:0, seed:rolled.seed, roadSeed:rolled.roadSeed, bridgeSeed:rolled.bridgeSeed, worlds:{}, at:null, sugN:0}; }
 const savedState=store.get(SAVE_KEY)||null;
 let S=Object.assign(freshState(), savedState||{});
-if(savedState){ if(!savedState.roadSeed) S.roadSeed=S.seed+':road'; if(!savedState.bridgeSeed) S.bridgeSeed=S.seed+':bridge'; }
+if(window.SAVE){ if(savedState) SAVE.migrate(S, savedState); else SAVE.applyMind(S, store.get(SAVE.MIND_KEY)); }
 S.inv.forEach(i=>{ if(i.mw&&i.cat==='Forged'&&i.kind==='weapon'&&i.bonus===1) i.bonus=0; }); // v3.1: masterwork weapons are +1 to hit only
 if(!S.v32){ S.v32=1; // v3.2: SRD armor AC by type (no double-counted enhancement / masterwork), shields are their own slot, 1 gold = 1 gp
   S.inv.forEach(i=>{ if(i.cat==='Forged'&&i.kind==='armor'&&/Chain Shirt/.test(i.name)) i.bonus=0; if(i.cat==='Forged'&&i.kind==='shield'&&i.fx) delete i.fx.ac;
@@ -43,7 +43,7 @@ if(window.RECIPES) RECIPES.migrate(S);
 if(window.LEGEND&&window.STOCKPILE){ const prices=LEGEND.prices(); for(const id in prices) STOCKPILE.register(id, prices[id]); }
 if(window.EFFECTS){ if(!S.buffs) S.buffs={}; EFFECTS.scrub(S.buffs); if(S.inv){ S.inv.forEach(it=>EFFECTS.price(it)); EFFECTS.rings(S.inv); } }
 
-function save(){ S.player={x:player.pos.x,z:player.pos.z,yaw:camYaw}; S.jobs=jobs.map(j=>({kind:j.kind,what:j.what})); if(curJob&&!curJob.idle&&!(curJob.kind==='tf'&&curJob.plan)) S.jobs.unshift({kind:curJob.kind,what:curJob.what}); try{ TF.flush(); }catch(e){} store.set(SAVE_KEY,S); }
+function save(){ S.player={x:player.pos.x,z:player.pos.z,yaw:camYaw}; S.jobs=jobs.map(j=>({kind:j.kind,what:j.what})); if(curJob&&!curJob.idle&&!(curJob.kind==='tf'&&curJob.plan)) S.jobs.unshift({kind:curJob.kind,what:curJob.what}); try{ TF.flush(); }catch(e){} if(window.SAVE) S.saveV=SAVE.VERSION; store.set(SAVE_KEY,S); if(window.SAVE) store.set(SAVE.MIND_KEY, SAVE.mindOf(S)); }
 
 /* ---------- characters ---------- */
 let CH=store.get(CHAR_KEY);
@@ -900,7 +900,8 @@ function bindVillage(root){
   root.querySelectorAll('[data-distill]').forEach(b=>b.onclick=()=>{ if(!window.RECIPES) return; const app=(root.querySelector('#alembic')||{}).value||'distillery'; const r=RECIPES.distill(S.reag, app); log(r.ok?'Distilled '+r.qty+' '+r.name+'.':r.why); save(); renderVillage('elderP'); });
   root.querySelectorAll('[data-taste]').forEach(b=>b.onclick=()=>{ const r=RECIPES.taste(S, b.dataset.taste); log(r.ok?(r.learned?'You taste '+r.learned+'. ('+r.era+')':'You already know what this '+r.era.toLowerCase()+' can tell you.'):r.why); save(); renderVillage('elderP'); });
 }
-$('bGlobe').onclick=()=>{ globeOpen?closeGlobe():openGlobe(); }; if($('bNewWorld')) $('bNewWorld').onclick=()=>{ document.body.classList.remove('menu'); newWorld(); }; $('bHelp').onclick=help; if($('bTablet')) $('bTablet').onclick=()=>openTablet(); if($('bCull')) $('bCull').onclick=()=>{ if(window.OCCLUSION){ OCCLUSION.stats.debug=!OCCLUSION.stats.debug; log(OCCLUSION.stats.debug?'Cull counts on.':'Cull counts off.'); } }; $('bReset').onclick=()=>{ if(confirm('Reset the Guild? This erases your save and rolls a new world, with new road and bridge seeds. Characters you made are kept. A seed you have used can be replayed from the globe.')){ rememberWorld(); window.__resetting=true; releaseBag(); store.del(SAVE_KEY); location.reload(); } };
+$('bGlobe').onclick=()=>{ globeOpen?closeGlobe():openGlobe(); }; if($('bNewWorld')) $('bNewWorld').onclick=()=>{ document.body.classList.remove('menu'); newWorld(); }; $('bHelp').onclick=help; if($('bTablet')) $('bTablet').onclick=()=>openTablet(); if($('bCull')) $('bCull').onclick=()=>{ if(window.OCCLUSION){ OCCLUSION.stats.debug=!OCCLUSION.stats.debug; log(OCCLUSION.stats.debug?'Cull counts on.':'Cull counts off.'); } }; $('bReset').onclick=()=>{ if(confirm('Reset the Guild? This rolls a new world, with new road and bridge seeds. Your pack and place are cleared. Mori\'s memory, what you have learned, and the Codex are kept. Characters you made are kept. A seed you have used can be replayed from the globe.')){ rememberWorld(); if(window.SAVE) store.set(SAVE.MIND_KEY, SAVE.mindOf(S)); window.__resetting=true; releaseBag(); store.del(SAVE_KEY); location.reload(); } };
+if($('bForget')) $('bForget').onclick=()=>{ if(confirm('Forget everything? Mori\'s memory, what you have learned, and the Codex are erased, and the world resets. This cannot be undone.')){ window.__resetting=true; releaseBag(); store.del(SAVE_KEY); if(window.SAVE) store.del(SAVE.MIND_KEY); try{ localStorage.removeItem('mori_brain'); }catch(e){} location.reload(); } };
 function ensureTablet(){ if(!S.inv.some(i=>i.kind==='tablet')){ const tab={id:'obsidian_tablet', name:'Obsidian Tablet', cat:'Relic', kind:'tablet', value:2, end:'store', note:'A dark glassy tablet. The runes wait for a yes.'}; if(window.EFFECTS) EFFECTS.price(tab); S.inv.push(tab); } if(!S.tablet) S.tablet={approved:[]}; }
 let tabletDraft=null, tabletResult=null;
 function tabletSlots(){ const h=hereCity(); return {ruler:h.ruler||'The Guild Charter (Seedkeeper Mori)', name:h.name||'Guildhold', motto:h.motto||'', gov:h.govName||'Guild Charter', race:h.race||'', region:h.region||'', arts:''}; }
