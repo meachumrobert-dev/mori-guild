@@ -118,4 +118,25 @@ ok(laid.center.z>6&&laid.pieces.length===8&&laid.pieces.every(p=>p.z>2), 'a circ
 const town=require('./js/townplan.js').guild();
 ok(town.square.shape==='circle'&&town.wall.shape==='ring'&&town.wall.segments.length>4&&town.streets.length>4&&town.watches.every(w=>w.shape==='round')&&town.farms.every(f=>f.edge&&f.edge.length>3), 'the guild has a round plaza, a ring road, a ring wall, and round towers');
 
+const ASM=require('./js/assemble.js');
+const cottage=ASM.compose(ASM.vary('cottage','rose'), ASM.windrose({roadYaw:0}));
+const hall=ASM.compose({id:'greathall', rooms:3, storeys:2, roof:'gable', w:9.2, d:5.8, round:false, seed:'hall'}, ASM.windrose({roadYaw:0.8, windYaw:0.2}));
+const tower=ASM.compose(ASM.vary('tower','keep'), ASM.windrose({face:0.3}));
+ok(ASM.audit(cottage).ok&&ASM.audit(hall).ok&&ASM.audit(tower).ok, 'a cottage, a hall, and a tower pass the assembly rules ('+[cottage,hall,tower].map(s=>ASM.audit(s).problems.join('|')).join(';')+')');
+ok(hall.rooms===3&&hall.storeys===2&&hall.parts.some(p=>p.kind==='stair')&&hall.parts.filter(p=>p.kind==='arch').length>=2, 'a hall has several rooms, a stair, and arches');
+ok(hall.door.face==='+z'&&hall.door.bottom>=0.2&&hall.windows.every(w=>w.sill>=1&&w.head<hall.plate), 'the door is at the ground and windows sit between the floor and the plate');
+ok(hall.roof.kind==='gable'&&hall.roof.covers>=Math.min(hall.w,hall.d), 'the roof covers the footprint');
+ok(tower.round&&tower.roof.kind==='cone'&&tower.roof.r>=tower.r&&tower.storeys>=2, 'a round tower gets a cone that covers it');
+const hip=ASM.compose({id:'house', rooms:2, storeys:1, roof:'hip', w:6, d:4.4, round:false, seed:'hip'}, ASM.windrose({}));
+ok(hip.roof.kind==='hip'&&hip.roof.slopes===4&&ASM.audit(hip).ok, 'a hip roof has four slopes');
+const repeated=ASM.vary('house','same-seed');
+ok(JSON.stringify(ASM.vary('house','same-seed'))===JSON.stringify(repeated), 'one seed repeats the blueprint');
+ok(JSON.stringify(ASM.vary('house','same-seed'))!==JSON.stringify(ASM.vary('house','other-seed')), 'another seed varies the house');
+const rose=ASM.windrose({roadYaw:1.1, face:0});
+ok(Math.abs(rose.door-1.1)<1e-9, 'the door faces the road');
+const noRoad=ASM.windrose({face:0.4});
+ok(Math.abs(noRoad.door-(0.4+Math.PI))<1e-6, 'with no road the door faces the player');
+const at=ASM.placeInFront({x:0,z:0}, 0, hall);
+ok(at.z>hall.d&&Math.abs(at.yaw-Math.PI)<1e-9, 'the building sits in front of the player with the door turned toward them');
+
 console.log('tests_fix: '+n+' checks passed');

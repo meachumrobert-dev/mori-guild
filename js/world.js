@@ -257,10 +257,31 @@ const STRUCTS={
   shrine:    {label:'Shrine',     cost:{timber:3, ore:6, herbs:2},  time:12, r:2.4, desc:'A quiet shrine. Re-centering.'},
   tower:     {label:'Watchtower', cost:{timber:8, ore:4},           time:12, r:1.8, desc:'A round tower. See the road.'},
   roundhut:  {label:'Round Hut', cost:{timber:5, ore:1},            time:8,  r:2.2, desc:'A round hut. The wall is a circle.'},
-  ringwall:  {label:'Ring Wall', cost:{ore:8},                      time:10, r:4.2, desc:'A circular wall, open at one gate.'}
+  ringwall:  {label:'Ring Wall', cost:{ore:8},                      time:10, r:4.2, desc:'A circular wall, open at one gate.'},
+  greathall: {label:'Great Hall', cost:{timber:14, ore:8},          time:16, r:5.5, desc:'Two or three rooms, and a roof that fits them.'}
 };
+function drawAssembly(g, spec){
+  const stone=TX('stone_block','#8d8a83',1.6), wood=TX('wood_planks','#7a5634',1.5), plaster=TX('plaster','#d8cfb8',2.2), roof=TX('roof_shingle','#6a3a32',1.4), door=TX('wood_planks','#4a3020',1);
+  const glass=M('#ffd27a',{e:'#ffb020',ei:0.7});
+  const mats={foundation:stone, floor:wood, wall:plaster, door:door, window:glass, arch:wood, stair:wood, ridge:wood, roof:roof, cone:roof};
+  const boxes={};
+  spec.parts.forEach(p=>{
+    if(p.kind==='cone'){ mesh(new T.ConeGeometry(p.sx, p.sy, 14), roof, p.x, p.y, p.z, g); return; }
+    const k=mats[p.kind]?p.kind:'wall';
+    (boxes[k]||(boxes[k]=[])).push(p);
+  });
+  if(window.GROUNDED) GROUNDED.attachFrame(T, g, {parts:[].concat.apply([], Object.keys(boxes).map(k=>boxes[k].map(p=>Object.assign({}, p, {kind:k==='foundation'||k==='floor'||k==='stair'||k==='arch'?'timber':k})))), gable:{halfD:0,y0:0,y1:0,x:0}, pitch:0.5, ridgeY:spec.height}, {stone:stone, timber:wood, wall:plaster, roof:roof, door:door, window:glass}, {shadow:true});
+  g.userData.h=spec.height; g.userData.assembly=spec.id; g.userData.roof=spec.roof.kind; g.userData.rooms=spec.rooms; g.userData.storeys=spec.storeys;
+  return g;
+}
 function buildStructure(type, seed){
   const R=rng(seed||7); const g=new T.Group(); const wood=TX('wood_planks','#7a5634',1.5), dark=TX('bark','#4a2f1a',1.2), stone=TX('stone_block','#8d8a83',1.6), castle=TX('stone_castle','#8d8a83',2.2);
+  const asmId={house:'house', tower:'tower', roundhut:'roundhut', greathall:'greathall'}[type];
+  if(asmId&&window.ASSEMBLE){
+    const plan=ASSEMBLE.vary(asmId, seed||1);
+    const rose=ASSEMBLE.windrose({roadYaw:0, windYaw:ASSEMBLE.unit(ASSEMBLE.hash(String(seed||1)))*Math.PI*2, sunYaw:Math.PI});
+    return drawAssembly(g, ASSEMBLE.compose(plan, rose));
+  }
   if(type==='house'){
     const r1=R(), r2=R(); const WL=MTon?MT.list('buildings.walls',['#d8cfb8']):['#d8cfb8','#cdbb98','#e0d6c2'], RL=MTon?MT.list('buildings.roofs',['#8b3a2a']):['#8b3a2a','#3d5a3a','#4a3a6a'];
     const wc=WL[Math.floor(r1*WL.length)], rc=RL[Math.floor(r2*RL.length)];
