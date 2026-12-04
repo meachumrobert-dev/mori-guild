@@ -102,4 +102,20 @@ const html=fs.readFileSync('index.html','utf8');
 ok(/rel="icon"/.test(html), 'the page has a favicon');
 ok(/top:168px/.test(html), 'stance buttons sit below the buff chip');
 
+const CURVES=require('./js/curves.js');
+const plaza=CURVES.plaza(0,-2,6);
+ok(plaza.shape==='circle'&&plaza.edge.length>8, 'a plaza is a circle');
+const wall=CURVES.ringWall(0,0,20,24,[0,Math.PI/2,Math.PI,-Math.PI/2],0.2);
+ok(wall.length>8&&wall.length<24, 'a ring wall leaves the gates open');
+const bowed=CURVES.bow(0,0,20,0,4);
+ok(bowed[0][0]===0&&bowed[0][1]===0&&Math.abs(bowed[0][3])>0.2, 'a path bows off the straight line and still starts at the door');
+const edge=CURVES.fieldEdge(10,6,1.5);
+ok(edge[0].z<edge[3].z&&edge[edge.length-1].z<edge[3].z, 'a field edge bows outward');
+const shore=CURVES.shore(0,0,40,5,6,20);
+ok(Math.max.apply(null,shore.map(p=>p.r))-Math.min.apply(null,shore.map(p=>p.r))>4, 'a shore is not a perfect circle');
+const laid=CURVES.layArc({x:0,z:0}, 0, {kind:'wall', r:4, n:8, dist:8});
+ok(laid.center.z>6&&laid.pieces.length===8&&laid.pieces.every(p=>p.z>2), 'a circle Mori sets down sits in front of the player');
+const town=require('./js/townplan.js').guild();
+ok(town.square.shape==='circle'&&town.wall.shape==='ring'&&town.wall.segments.length>4&&town.streets.length>4&&town.watches.every(w=>w.shape==='round')&&town.farms.every(f=>f.edge&&f.edge.length>3), 'the guild has a round plaza, a ring road, a ring wall, and round towers');
+
 console.log('tests_fix: '+n+' checks passed');

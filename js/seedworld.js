@@ -332,7 +332,8 @@ function frameHouse(plot, biome, thatch){ const h=heightAt(plot.x,plot.z); const
 function layFarm(f){ const h=heightAt(f.x,f.z); const g=new T.Group(); g.position.set(f.x,h,f.z); g.rotation.y=f.yaw||0; siteRoot.add(g);
   const soil=TX('soil','#6a4a28',2.2), straw=TX('cornfield','#c2a15a',2);
   mk(new T.BoxGeometry(f.w,0.08,f.d),soil,0,0.05,0,g);
-  for(let i=-2;i<=2;i++) mk(new T.BoxGeometry(f.w*0.86,0.06,0.28),straw,0,0.1,i*(f.d/6),g);
+  if(f.edge&&f.edge.length>2){ for(let i=1;i<f.edge.length;i++){ const a=f.edge[i-1], b=f.edge[i]; const mx=(a.x+b.x)/2, mz=(a.z+b.z)/2, sl=Math.hypot(b.x-a.x,b.z-a.z)||0.2; const row=mk(new T.BoxGeometry(sl,0.06,0.28),straw,mx,0.12,mz,g); row.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x); } }
+  else for(let i=-2;i<=2;i++) mk(new T.BoxGeometry(f.w*0.86,0.06,0.28),straw,0,0.1,i*(f.d/6),g);
   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>mk(new T.BoxGeometry(0.14,0.7,0.14),TX('wood_planks','#5a3d28',1),sx*(f.w/2-0.2),0.35,sz*(f.d/2-0.2),g));
   g.userData.card={cell:4, w:f.w, h:0.8, tint:'#c2a15a', role:'farm'};
   return g; }
@@ -492,7 +493,8 @@ function setFrame(id, guild){
   if(water){ root.remove(water); water=null; }
   if(F.seaY!=null){ water=new T.Mesh(new T.PlaneGeometry(1600,1600),new T.MeshLambertMaterial({color:'#2a6db5',transparent:true,opacity:0.82})); water.rotation.x=-Math.PI/2; water.position.y=F.seaY; water.userData.sw=true; root.add(water); }
   try{ buildSite(); }catch(err){ F.siteError=String(err&&err.message||err); }
-  if(F.seaY!=null&&!F.guild){ F.targets.push({x:22,z:8,r:4,label:'⚓ Dock',kind:'dock'}); F.targets.push({x:28,z:12,r:4,label:'🚢 Shipyard',kind:'yard'}); }
+  if(F.seaY!=null&&!F.guild){ F.targets.push({x:22,z:8,r:4,label:'⚓ Dock',kind:'dock'}); F.targets.push({x:28,z:12,r:4,label:'🚢 Shipyard',kind:'yard'});
+    if(window.CURVES){ F.shore=CURVES.shore(0,0,46,5,6,30); for(let i=1;i<F.shore.length;i++){ const a=F.shore[i-1], p=F.shore[i]; const mx=(a.x+p.x)/2, mz=(a.z+p.z)/2, sl=Math.hypot(p.x-a.x,p.z-a.z)||0.2; const sand=mk(new T.BoxGeometry(sl,0.16,1.6), TX('sand','#e6d7a4',2), mx, F.seaY+0.06, mz); sand.rotation.y=-Math.atan2(p.z-a.z,p.x-a.x); } } }
   lastPC=null; }
 function landing(){ const L=F.L; return {x:L.x, z:L.z}; }
 

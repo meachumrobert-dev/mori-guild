@@ -37,22 +37,19 @@ function fence(scene, colliders){
   const grp=new T.Group(); scene.add(grp);
   const wood=TX('bark','#7a5634',1.2), wood2=TX('wood_planks','#5e4127',1.5), glow=M('#7dff8f',{e:'#3aff6a',ei:0.9});
   const post=new T.CylinderGeometry(0.12,0.14,1.5,6), rail=new T.BoxGeometry(1,0.1,0.08);
-  const sides=[[[-FENCE,-FENCE],[FENCE,-FENCE]],[[FENCE,-FENCE],[FENCE,FENCE]],[[FENCE,FENCE],[-FENCE,FENCE]],[[-FENCE,FENCE],[-FENCE,-FENCE]]];
-  sides.forEach(([a,b])=>{
-    const mx=(a[0]+b[0])/2, mz=(a[1]+b[1])/2; const dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz);
-    // two segments with a gate in the middle
-    [[a,[mx-dx/L*GATE,mz-dz/L*GATE]],[[mx+dx/L*GATE,mz+dz/L*GATE],b]].forEach(([p,q])=>{
-      colliders.segs.push([p[0],p[1],q[0],q[1]]);
-      const sl=Math.hypot(q[0]-p[0],q[1]-p[1]), n=Math.ceil(sl/2);
-      for(let i=0;i<=n;i++){ const x=p[0]+(q[0]-p[0])*i/n, z=p[1]+(q[1]-p[1])*i/n; mesh(post,wood,x,0.75,z,grp); }
-      [0.5,1.05].forEach(y=>{ const r=mesh(rail,wood2,(p[0]+q[0])/2,y,(p[1]+q[1])/2,grp); r.scale.x=sl; r.rotation.y=-Math.atan2(q[1]-p[1],q[0]-p[0]); });
-    });
-    // gate lanterns (safe-fence glow)
-    [-1,1].forEach(s=>{ const x=mx+s*dx/L*GATE, z=mz+s*dz/L*GATE; mesh(new T.CylinderGeometry(0.16,0.18,2.4,6),wood,x,1.2,z,grp); mesh(new T.OctahedronGeometry(0.22),glow,x,2.55,z,grp); });
+  const gates=[Math.PI/2, 0, Math.PI, -Math.PI/2];
+  const segs=window.CURVES?CURVES.ringWall(0,0,FENCE,32,gates,GATE/FENCE):[[[-FENCE,-FENCE],[FENCE,-FENCE]],[[FENCE,-FENCE],[FENCE,FENCE]],[[FENCE,FENCE],[-FENCE,FENCE]],[[-FENCE,FENCE],[-FENCE,-FENCE]]].map(([a,b])=>[a[0],a[1],b[0],b[1]]);
+  segs.forEach(seg=>{
+    const p=[seg[0],seg[1]], q=[seg[2],seg[3]];
+    colliders.segs.push([p[0],p[1],q[0],q[1]]);
+    const sl=Math.hypot(q[0]-p[0],q[1]-p[1])||1;
+    mesh(post,wood,p[0],0.75,p[1],grp);
+    [0.5,1.05].forEach(y=>{ const r=mesh(rail,wood2,(p[0]+q[0])/2,y,(p[1]+q[1])/2,grp); r.scale.x=sl; r.rotation.y=-Math.atan2(q[1]-p[1],q[0]-p[0]); });
   });
-  // faint safe-zone shimmer on the ground
-  const ring=new T.Mesh(new T.RingGeometry(FENCE*1.38,FENCE*1.42,4,1), new T.MeshBasicMaterial({color:'#7dff8f',transparent:true,opacity:0.25,side:T.DoubleSide}));
-  ring.rotation.x=-Math.PI/2; ring.rotation.z=Math.PI/4; ring.position.y=0.04; scene.add(ring);
+  gates.forEach(a=>{ [-1,1].forEach(s=>{ const x=Math.cos(a)*FENCE+s*Math.cos(a)*0.2, z=Math.sin(a)*FENCE+s*Math.sin(a)*0.2; mesh(new T.CylinderGeometry(0.16,0.18,2.4,6),wood,x,1.2,z,grp); mesh(new T.OctahedronGeometry(0.22),glow,x,2.55,z,grp); }); });
+  [Math.PI/4, 3*Math.PI/4, 5*Math.PI/4, 7*Math.PI/4].forEach(a=>{ const x=Math.cos(a)*FENCE, z=Math.sin(a)*FENCE; mesh(new T.CylinderGeometry(0.9,1.05,4.2,12),TX('stone_castle','#8d8a83',2),x,2.1,z,grp); mesh(new T.ConeGeometry(1.15,1.1,12),TX('roof_shingle','#4a2f2a',1.4),x,4.6,z,grp); });
+  const ring=new T.Mesh(new T.RingGeometry(FENCE-0.35,FENCE+0.35,40), new T.MeshBasicMaterial({color:'#7dff8f',transparent:true,opacity:0.25,side:T.DoubleSide}));
+  ring.rotation.x=-Math.PI/2; ring.position.y=0.04; scene.add(ring);
 }
 
 function guildHall(scene){
@@ -258,7 +255,9 @@ const STRUCTS={
   lantern:   {label:'Neon Lantern',cost:{timber:1, ore:1},          time:4,  r:0.4, desc:'Lights the night, neon.'},
   market:    {label:'Market',     cost:{timber:8, ore:3, larpy:2},  time:12, r:3.2, desc:'Stalls for traders.'},
   shrine:    {label:'Shrine',     cost:{timber:3, ore:6, herbs:2},  time:12, r:2.4, desc:'A quiet shrine. Re-centering.'},
-  tower:     {label:'Watchtower', cost:{timber:8, ore:4},           time:12, r:1.8, desc:'See the dungeon road.'}
+  tower:     {label:'Watchtower', cost:{timber:8, ore:4},           time:12, r:1.8, desc:'A round tower. See the road.'},
+  roundhut:  {label:'Round Hut', cost:{timber:5, ore:1},            time:8,  r:2.2, desc:'A round hut. The wall is a circle.'},
+  ringwall:  {label:'Ring Wall', cost:{ore:8},                      time:10, r:4.2, desc:'A circular wall, open at one gate.'}
 };
 function buildStructure(type, seed){
   const R=rng(seed||7); const g=new T.Group(); const wood=TX('wood_planks','#7a5634',1.5), dark=TX('bark','#4a2f1a',1.2), stone=TX('stone_block','#8d8a83',1.6), castle=TX('stone_castle','#8d8a83',2.2);
@@ -298,8 +297,20 @@ function buildStructure(type, seed){
     mesh(new T.CylinderGeometry(1.9,1.9,0.25,8),stone,0,2.9,0,g);
     const cr=mesh(new T.OctahedronGeometry(0.45),M('#7dff8f',{e:'#3aff6a',ei:1.4}),0,1.3,0,g); cr.castShadow=false; g.userData.crystal=cr;
     mesh(new T.BoxGeometry(0.8,0.7,0.8),stone,0,0.75,0,g); g.userData.h=3.1;
+  } else if(type==='roundhut'){
+    mesh(new T.CylinderGeometry(1.7,1.85,0.35,12),stone,0,0.18,0,g);
+    mesh(new T.CylinderGeometry(1.55,1.6,2.1,12),TX('plaster','#d8cfb8',2.2),0,1.3,0,g);
+    mesh(new T.ConeGeometry(2.05,1.15,12),TX('roof_shingle','#8b3a2a',1.4),0,2.85,0,g);
+    mesh(new T.BoxGeometry(0.7,1.3,0.08),dark,0,0.7,1.55,g);
+    g.userData.shape='round'; g.userData.h=3.4;
+  } else if(type==='ringwall'){
+    const r=3.4, n=10;
+    for(let i=0;i<n;i++){ if(i===0) continue; const a=i/n*Math.PI*2; const x=Math.cos(a)*r, z=Math.sin(a)*r;
+      const seg=mesh(new T.BoxGeometry(r*Math.PI*2/n*0.92,1.6,0.45),castle,x,0.8,z,g); seg.rotation.y=-a; }
+    g.userData.shape='ring'; g.userData.h=1.8;
   } else if(type==='tower'){
-    mesh(new T.CylinderGeometry(1.2,1.5,6,8),castle,0,3,0,g);
+    mesh(new T.CylinderGeometry(1.2,1.5,6,12),castle,0,3,0,g);
+    g.userData.shape='round';
     mesh(new T.CylinderGeometry(1.7,1.7,0.3,8),wood,0,6.1,0,g);
     for(let i=0;i<8;i++){ const a=i/8*Math.PI*2; mesh(new T.BoxGeometry(0.3,0.6,0.3),castle,Math.cos(a)*1.5,6.5,Math.sin(a)*1.5,g); }
     mesh(new T.ConeGeometry(1.8,1.6,8),TX('roof_shingle','#4a2f2a',1.4),0,7.8,0,g);

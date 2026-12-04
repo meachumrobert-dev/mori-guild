@@ -186,7 +186,8 @@ function planSettlement(ctx){
     if(form==='linear'&&road) goal={x:road.px,z:road.pz};
     if(!walkable(door,goal,ctx,0.24)) return false;
     p.door=door; p.goal=goal; plots.push(p);
-    paths.push([door.x,door.z,goal.x,goal.z]);
+    if(root.CURVES) paths.push.apply(paths, root.CURVES.bow(door.x,door.z,goal.x,goal.z, 3.2));
+    else paths.push([door.x,door.z,goal.x,goal.z]);
     return true;
   }
   const baseAng=rng()*Math.PI*2;
@@ -216,7 +217,7 @@ function planSettlement(ctx){
   }
   if(!plots.length){
     const p={x:civic.x+10,z:civic.z,yaw:Math.atan2(-10,0),w:4,d:3.4,wallH:2.5,role:'house',u:0.5,forced:true};
-    if(!wetAt(p.x,p.z,ctx)&&!blocked(p.x,p.z,ctx.blocks,2)){ p.door=doorOf(p); p.goal=civic; plots.push(p); paths.push([p.door.x,p.door.z,civic.x,civic.z]); }
+    if(!wetAt(p.x,p.z,ctx)&&!blocked(p.x,p.z,ctx.blocks,2)){ p.door=doorOf(p); p.goal=civic; plots.push(p); if(root.CURVES) paths.push.apply(paths, root.CURVES.bow(p.door.x,p.door.z,civic.x,civic.z,3.2)); else paths.push([p.door.x,p.door.z,civic.x,civic.z]); }
   }
   if(plots.length){
     let wi=0, bd=1e9;
@@ -247,9 +248,23 @@ function planSettlement(ctx){
     if(haul>46) continue;
     const crop=cropFor(ctx.biome||'grass', suit.waterScore);
     fp.yaw=Math.atan2(civic.x-x, civic.z-z);
+    if(root.CURVES) fp.edge=root.CURVES.fieldEdge(fp.w, fp.d, 1.3);
     farms.push(Object.assign(fp,{role:'farm',crop:crop.id,reagent:crop.reagent,waterM:+wm.toFixed(1),soil:suit.soil,score:+suit.score.toFixed(2),haul:+haul.toFixed(1)}));
-    paths.push([x,z,civic.x,civic.z]);
+    if(root.CURVES) paths.push.apply(paths, root.CURVES.bow(x,z,civic.x,civic.z,3.2));
+    else paths.push([x,z,civic.x,civic.z]);
   }
+  if(root.CURVES&&plots.length>2){
+    const ring=plots.slice().sort((a,b)=>Math.atan2(a.z-civic.z,a.x-civic.x)-Math.atan2(b.z-civic.z,b.x-civic.x));
+    for(let i=0;i<ring.length;i++){
+      const q=ring[i], n=ring[(i+1)%ring.length];
+      const rad=(Math.hypot(q.x-civic.x,q.z-civic.z)+Math.hypot(n.x-civic.x,n.z-civic.z))/2;
+      const a0=Math.atan2(q.z-civic.z, q.x-civic.x), a1=Math.atan2(n.z-civic.z, n.x-civic.x);
+      let sweep=a1-a0; if(sweep<=-Math.PI) sweep+=Math.PI*2; if(sweep>Math.PI) sweep-=Math.PI*2;
+      if(Math.abs(sweep)<0.15||Math.abs(sweep)>2.2) continue;
+      paths.push.apply(paths, root.CURVES.segments(root.CURVES.arc(civic.x, civic.z, rad, a0, sweep, 4)));
+    }
+  }
+  if(root.CURVES){ civic.shape='circle'; civic.r=city?8:5; }
   return {form, civic, well, plots, paths, farms, reach, irrigation:'probe+well'};
 }
 

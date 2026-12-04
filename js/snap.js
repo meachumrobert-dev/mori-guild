@@ -16,8 +16,12 @@ function blend(a, b, t){
 function place(pieces, part, by){
   const at=snap(part.x||0, part.z||0);
   const row=pieces.slice();
-  row.push({id:part.id||('piece-'+row.length), kind:part.kind||'wall', x:at.x, z:at.z, by:by||'you'});
+  row.push({id:part.id||('piece-'+row.length), kind:part.kind||'wall', x:at.x, z:at.z, yaw:part.yaw||0, shape:part.shape||null, by:by||'you'});
   return row;
+}
+function layArc(origin, yaw, spec){
+  if(!root.CURVES) return {center:origin||{x:0,z:0}, r:0, pieces:[]};
+  return root.CURVES.layArc(origin, yaw, spec);
 }
 function coBuild(pieces){
   const row=pieces.slice();
@@ -25,6 +29,6 @@ function coBuild(pieces){
   row.push({id:'mori-'+row.length, kind:'post', x:at.x, z:at.z, by:'mori'});
   return row;
 }
-root.SNAP={GRID, snap, dig, blend, place, coBuild, star:['roleplay','built']};
+root.SNAP={GRID, snap, dig, blend, place, coBuild, layArc, star:['roleplay','built']};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.SNAP;
 })(typeof window!=='undefined'?window:globalThis);

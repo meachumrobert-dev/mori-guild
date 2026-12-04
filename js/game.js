@@ -710,6 +710,9 @@ function sendChat(raw){ let v=(raw!=null?String(raw):$('chatIn').value).trim(); 
     let k=/\b(flowers?|meadow|blossoms?|wildflowers?|blooms?)\b/.test(s)?'meadow':/\b(trees?|grove|forest|woods|orchard)\b/.test(s)?'grove':/\bmountains?\b/.test(s)?'mountain':/\bhills?\b|\b(raise|lift)\b.*\b(earth|ground|land)\b/.test(s)?'hill':/\b(lake|pond)\b/.test(s)?'lake':/\b(river|riverbed|stream|creek)\b/.test(s)?'river':/\b(flatten|level|smooth)\b/.test(s)?'flatten':/\b(lower|sink)\b.*\b(earth|ground|land)\b/.test(s)?'lake':null;
     if(!k&&/\bterraform/.test(s)){ const t=tfSuggestion(); k=t?t.what.split('|')[0]:'grove'; }
     if(k&&verb){ const j=queueTF(k); if(j) addChat('mo','ok! '+TF.KINDS[k].label.toLowerCase()+' here in '+PL.regionInfo(curRegion()).name+'. watch the land!'); else addChat('mo', queueTF.err||'i can\'t shape this place yet.'); return; } }
+  if(!asking&&/\b(round hut|circular hut|round house)\b/.test(s)){ queueJob('build','roundhut'); addChat('mo','ok i build a round hut! the wall is a circle. added to my jobs.'); return; }
+  if(!asking&&/\b(ring wall|circular wall|round wall|circle of walls)\b/.test(s)){ const arc=layInFront({kind:'wall', r:4.2, n:10, dist:8, shape:'arc'}); addChat('mo', arc?'a ring wall, in front of you. the gate faces you.':'i cannot set a ring from here.'); return; }
+  if(!asking&&/\b(curved path|arc path|curved street)\b/.test(s)){ const arc=layInFront({kind:'path', r:6, n:7, dist:7, sweep:Math.PI*0.85, shape:'arc'}); addChat('mo', arc?'a curved path, in front of you.':'i cannot lay that path from here.'); return; }
   for(const k in W.STRUCTS){ if(!asking&&s.includes('build')&&(s.includes(k)||s.includes(W.STRUCTS[k].label.toLowerCase()))){ queueJob('build',k); addChat('mo','ok i build a '+W.STRUCTS[k].label.toLowerCase()+'! added to my jobs.'); return; } }
   for(const k of ['timber','ore','herbs','weeds']) if(!asking&&s.includes(k)&&/(get|gather|mine|pick|pull|chop)/.test(s)){ queueJob('gather',k); addChat('mo','going to get '+k+'!'); return; }
   for(const k in BREWS) if(!asking&&(s.includes(k)||(k==='clw'&&/heal/.test(s)))){ queueJob('brew',k); addChat('mo','brewing '+BREWS[k].label.toLowerCase()+'.'); return; }
@@ -1000,10 +1003,25 @@ if(QS.get('globe')==='1') setTimeout(()=>{ if(typeof openGlobe==='function') ope
 function showPiece(part){
   if(!window.SNAP||!part) return;
   const at=SNAP.snap(part.x||0, part.z||0);
-  const pit=new T.Mesh(new T.BoxGeometry(1, 0.08, 1), new T.MeshStandardMaterial({color:'#5a4632'}));
-  pit.position.set(at.x, 0.04, at.z); scene.add(pit);
-  const wall=new T.Mesh(new T.BoxGeometry(1, 1.7, 0.28), new T.MeshStandardMaterial({color:part.by==='mori'?'#7d6bb5':'#c4b08a'}));
-  wall.position.set(at.x, 0.9, at.z); wall.name='snap-'+(part.by||'you'); scene.add(wall);
+  const tint=part.by==='mori'?'#7d6bb5':'#c4b08a';
+  let mesh;
+  if(part.kind==='path') mesh=new T.Mesh(new T.BoxGeometry(1.15, 0.08, 0.55), new T.MeshStandardMaterial({color:'#8a6840'}));
+  else if(part.shape==='round'||part.kind==='roundhut') mesh=new T.Mesh(new T.CylinderGeometry(0.62, 0.72, 1.5, 12), new T.MeshStandardMaterial({color:tint}));
+  else mesh=new T.Mesh(new T.BoxGeometry(1.05, 1.5, 0.28), new T.MeshStandardMaterial({color:tint}));
+  mesh.position.set(at.x, part.kind==='path'?0.06:0.8, at.z);
+  mesh.rotation.y=part.yaw||0;
+  mesh.name='snap-'+(part.by||'you');
+  scene.add(mesh);
+}
+function layInFront(spec){
+  if(!window.SNAP||!SNAP.layArc) return null;
+  const arc=SNAP.layArc({x:player.pos.x, z:player.pos.z}, player.face||0, spec);
+  let rows=S.pieces||[];
+  const before=rows.length;
+  arc.pieces.forEach(p=>{ rows=SNAP.place(rows, p, 'mori'); });
+  S.pieces=rows;
+  rows.slice(before).forEach(showPiece);
+  return arc;
 }
 if(Array.isArray(S.pieces)) S.pieces.forEach(showPiece);
 setTimeout(()=>{ if(!window.DICT||!window.ASK) return; const words=['mori','oswin','bronze','brass','codex','wolf','skeleton','zombie','ooze','scimitar','treadwheel','shipyard','boat','guildhold','delroth','lyra','juno','kit','undercroft','chamomile','orichalcum','mithril','adamantine','nickel','zinc']; if(window.SRD) Object.keys(SRD.MONSTERS).forEach(k=>words.push(SRD.MONSTERS[k].name)); if(window.NPCS) NPCS.DEFS.forEach(d=>words.push(d.name, d.short)); DICT.addPack(ASK.words(words)); }, 1200);
