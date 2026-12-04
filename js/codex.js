@@ -50,7 +50,7 @@ const PAGES={
   azer:{cat:'bestiary', sub:'beasts', name:'Azer', text:'A dwarf-like elemental of brass and flame.', level:2},
   salamander:{cat:'bestiary', sub:'beasts', name:'Salamander', text:'Snake-bodied, and hot enough to forge.', level:6},
   fireelem:{cat:'bestiary', sub:'beasts', name:'Fire elemental', text:'Living flame. The heart of a furnace.', level:6},
-  troll:{cat:'bestiary', sub:'beasts', name:'Troll', text:'A large giant. It regenerates unless the wound was fire or acid. Sometimes the bridge itself is one.', level:5}
+  troll:{cat:'bestiary', sub:'beasts', name:'Troll', text:'A large giant. It regenerates unless the wound was fire or acid. One hides under a normal bridge and climbs out if you come close. Rarely a small bridge is the troll.', level:5}
 };
 function fresh(){ return {seen:{}}; }
 function discover(book, id){

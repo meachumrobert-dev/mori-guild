@@ -1137,31 +1137,28 @@ function collide(p, r){
 function dungeonMove(p, nx, nz, r){ const D=dun; if(D.walk(nx+Math.sign(nx-p.x)*r, p.z)&&D.walk(nx,p.z)) p.x=nx; if(D.walk(p.x, nz+Math.sign(nz-p.z)*r)&&D.walk(p.x,nz)) p.z=nz; }
 const groundY=(x,z)=>{ let h=W.height(x,z); if(SW.F.seaY!=null) h=Math.max(h,SW.F.seaY); const w=TF.waterAt(x,z); if(w!=null&&w-0.7>h) h=w-0.7; return h; }; // wade, don't sink, in Mori's lakes
 function searsTroll(){ const w=S.inv.find(i=>i.equipped&&(i.kind==='weapon'||i.kind==='thrown')); const name=((w&&w.name)||'')+' '+((w&&w.spells)||[]).join(' '); return /flam|fire|acid/i.test(name); }
-function wakeLiving(b){ if(!b||!window.SRD) return; if(S.roads.awake===b.id) return; S.roads.awake=b.id;
-  log(TROLLS.wakeLine());
-  const mon=SRD.makeMonster('troll'); if(SRD.scaleMonster) SRD.scaleMonster(mon, Math.max(1, stageOf(curRegion())));
-  const g=W.creatureMesh(mon); const y=SW.heightAt?SW.heightAt(b.x,b.z):0; g.position.set(b.x,y,b.z); g.name='living-bridge'; scene.add(g);
-  const c={key:'live_'+b.id, kind:'troll', m:mon, g, x:b.x, z:b.z, hx:b.x, hz:b.z, alive:true, ag:true, cd:0.5, hit:0, wt:0, tx:b.x, tz:b.z, regen:mon.regen||5, regenT:0, livingBridge:b.id, critter:true, room:-1};
-  if(window.GATHERING&&GATHERING.crit) GATHERING.crit.push(c);
-  if(SW.siteRoot) SW.siteRoot.traverse(o=>{ if(o.userData&&o.userData.living) o.userData.wake=1; });
+function bridgeCrit(key){ return window.GATHERING&&GATHERING.crit&&GATHERING.crit.some(c=>c.alive&&c.key===key); }
+function makeBridgeTroll(b){ const mon=SRD.makeMonster('troll'); if(SRD.scaleMonster) SRD.scaleMonster(mon, Math.max(1, stageOf(curRegion()))); return mon; }
+function sweepBridgeCritters(bridges){ if(!window.GATHERING||!GATHERING.crit) return; const ids={}; bridges.forEach(b=>{ if(!b) return; ids['lurk_'+b.id]=1; ids['live_'+b.id]=1; });
+  const crit=GATHERING.crit; for(let i=crit.length-1;i>=0;i--){ const c=crit[i]; if(!c.lurk&&!c.planted) continue; if(ids[c.key]) continue; if(c.lurk&&c.g&&c.g.parent) c.g.parent.remove(c.g); crit.splice(i,1); } }
+function spawnLurker(b){ const key='lurk_'+b.id; if(bridgeCrit(key)||!window.SRD) return;
+  const mon=makeBridgeTroll(b); const g=W.creatureMesh(mon); const deckY=(b.y||0)+0.06; g.position.set(b.x, deckY-3.1, b.z); g.name='bridge-troll'; scene.add(g);
+  GATHERING.crit.push({key, kind:'troll', m:mon, g, x:b.x, z:b.z, hx:b.x, hz:b.z, deckY, bridgeR:b.r||6, alive:true, ag:false, lurk:true, climbed:false, cd:0.6, hit:0, wt:0, tx:b.x, tz:b.z, regen:mon.regen||5, regenT:0, critter:true, room:-1});
 }
-function pulseLiving(){ if(!SW.siteRoot) return; const t=clockT||0; SW.siteRoot.traverse(o=>{ if(!o.userData||!o.userData.living||!o.position) return; if(o.userData.baseY==null) o.userData.baseY=o.position.y; const amp=o.userData.wake?0.28:0.05; o.position.y=o.userData.baseY+Math.sin(t*(o.userData.wake?4:2))*amp; if(o.userData.wake) o.rotation.z=Math.sin(t*3)*0.06; }); }
+function bindLiving(b){ const key='live_'+b.id; if(bridgeCrit(key)||!window.SRD||!SW.siteRoot) return; let mesh=null;
+  SW.siteRoot.traverse(o=>{ if(!mesh&&o.userData&&o.userData.bridgeId===b.id) mesh=o; }); if(!mesh) return;
+  const mon=makeBridgeTroll(b);
+  GATHERING.crit.push({key, kind:'troll', m:mon, g:mesh, x:b.x, z:b.z, hx:b.x, hz:b.z, alive:true, ag:false, planted:true, bridgeR:Math.max(4, Math.min(b.r||6, 8)), cd:0.8, hit:0, regen:mon.regen||5, regenT:0, critter:true, room:-1});
+}
+function pulseLiving(){ if(!SW.siteRoot) return; const t=clockT||0; SW.siteRoot.traverse(o=>{ if(!o.userData||!o.userData.living||!o.position) return; if(o.userData.baseY==null) o.userData.baseY=o.position.y; const amp=o.userData.wake?0.22:0.04; o.position.y=o.userData.baseY+Math.sin(t*(o.userData.wake?5:2))*amp; if(o.userData.wake) o.rotation.z=Math.sin(t*4)*0.05; }); }
 function noteBridge(dt){ if(!window.TROLLS||!SW.F||!SW.F.bridges) return; if(!S.roads) S.roads={bridge:null};
-  const bridges=SW.F.bridges;
-  const close=bridges.find(b=>b&&b.living&&Math.hypot(player.pos.x-b.x, player.pos.z-b.z)<(b.r||7)+5);
-  if(close&&S.roads.told!==close.id){ S.roads.told=close.id; log(TROLLS.telegraph('living')); }
+  const bridges=SW.F.bridges; sweepBridgeCritters(bridges);
+  bridges.forEach(b=>{ if(!b||!b.mesh) return; const d=Math.hypot(player.pos.x-b.x, player.pos.z-b.z); if(d>48) return;
+    if(b.living){ if(d<(b.r||7)+5&&S.roads.told!==b.id){ S.roads.told=b.id; log(TROLLS.telegraph('living')); } bindLiving(b); }
+    else if(b.troll){ if(d<12&&S.roads.told!=='l'+b.id){ S.roads.told='l'+b.id; log(TROLLS.telegraph('lurk')); } spawnLurker(b); }
+  });
   pulseLiving();
   if(window.GATHERING&&GATHERING.crit) GATHERING.crit.forEach(c=>{ if(!c.alive||!(c.regen>0)) return; c.regenT=(c.regenT||0)+(dt||0); if(c.regenT<3) return; c.regenT=0; if(c.burned){ c.burned=false; return; } const before=c.m.hp; c.m.hp=Math.min(c.m.max||c.m.hp, c.m.hp+c.regen); if(c.m.hp>before) log(c.m.name+' knits (+'+c.regen+'). Fire or acid stops it.'); });
-  const hit=TROLLS.enter(player.pos, bridges, S.roads); if(!hit) return;
-  const level=stageOf(curRegion());
-  if(hit.living){ wakeLiving(hit); return; }
-  if(!hit.troll) return;
-  const meet={name:'Bridge troll', level, toll:TROLLS.toll(level), canPay:true, drop:'troll_blood'};
-    const pay='<button id="trollPay">Pay '+meet.toll+' gold</button>';
-    modal('<h3>'+meet.name+'</h3><p>'+TROLLS.telegraph('guard')+' Region level '+level+'. Pay the toll, or stare it down.</p><div class="row">'+pay+'<button id="trollFight">Stand your ground</button></div>', card=>{
-      const done=choice=>{ const res=TROLLS.resolve({choice, level, gold:S.gold|0, rng:Math.random}); if(choice==='pay'&&res.ok) S.gold-=res.paid; if(res.drop){ if(!S.reag) S.reag={}; S.reag[res.drop]=(S.reag[res.drop]||0)+(res.qty||1); } if(res.hurt) S.hp=Math.max(1, S.hp-res.hurt); log(res.line||res.why||'The troll shrugs.'); closeModal(); save(); };
-      const a=card.querySelector('#trollPay'); if(a) a.onclick=()=>done('pay'); const f=card.querySelector('#trollFight'); if(f) f.onclick=()=>done('fight');
-    });
 }
 function updatePlayer(dt){
   let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x, iz=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy.y;
@@ -1318,7 +1315,7 @@ function castSpellFx(target){ if(!(window.MT&&MT.on)) return; const w=S.inv.find
 function attack(){ if(crOpen||atkCd>0) return;
   if(window.SHEETS&&SHEETS.onAttack(sheetOpen()).close) closeSheets();
   atkCd=0.55; player.atkT=0.35;
-  const st=stats(); let best=null, bd=1e9; (mode==='dungeon'?mobs:GATHERING.crit).forEach(m=>{ if(!m.alive) return; const d=Math.hypot(m.x-player.pos.x,m.z-player.pos.z)-m.m.size*0.5; if(d<st.reach&&d<bd){ bd=d; best=m; } });
+  const st=stats(); let best=null, bd=1e9; (mode==='dungeon'?mobs:GATHERING.crit).forEach(m=>{ if(!m.alive) return; const d0=Math.hypot(m.x-player.pos.x,m.z-player.pos.z); const d=m.planted&&d0<(m.bridgeR||6)?0:d0-m.m.size*0.5; if(d<st.reach&&d<bd){ bd=d; best=m; } });
   if(!best){ castSpellFx(null); return; } player.face=Math.atan2(best.x-player.pos.x,best.z-player.pos.z); castSpellFx(best);
   const r=SRD.d20(), tot=r+st.atk; const hit=r===20||(r!==1&&tot>=best.m.ac);
   if(!hit){ showRoll(r,'d20 '+r+' + '+st.atk+' = '+tot+' vs AC '+best.m.ac+' — <b>miss</b>'+(r===1?' (natural 1)':''),'miss'); return; }
@@ -1332,7 +1329,9 @@ function attack(){ if(crOpen||atkCd>0) return;
   showRoll(r,'d20 '+r+' + '+st.atk+' = '+tot+' vs AC '+best.m.ac+(crit?' · confirm '+confirm:'')+' — <b>'+(crit?'CRITICAL! ':'hit')+'</b> '+dmg+' dmg',crit?'crit':'');
   if(best.m.hp<=0) killMob(best, mode==='dungeon');
 }
-function killMob(best, inDun){ best.alive=false; GATHERING.addCarcass(best, inDun); const g=SRD.rnd(6)*best.m.xp; S.gold+=g;
+function killMob(best, inDun){ best.alive=false;
+  if(best.planted){ const g=SRD.rnd(6)*best.m.xp; S.gold+=g; if(window.CODEX){ if(!S.codex) S.codex=CODEX.fresh(); CODEX.discover(S.codex, 'troll'); } if(!S.reag) S.reag={}; S.reag.troll_blood=(S.reag.troll_blood||0)+1; if(best.g&&best.g.userData) best.g.userData.wake=0; log('The bridge goes still. The span stays. +'+g+' gold.'); save(); return; }
+  GATHERING.addCarcass(best, inDun); const g=SRD.rnd(6)*best.m.xp; S.gold+=g;
   if(window.CODEX){ if(!S.codex) S.codex=CODEX.fresh(); CODEX.discover(S.codex, best.m.kind||best.kind); }
   if(window.LEGEND&&best.m&&best.m.parts){ const tale=LEGEND.onKill(S, best.m, atGuild()?'guild':String(curRegion()), (S.village&&S.village.day)|0); if(tale.rumor) log(tale.rumor.text); }
   if(inDun){ dunSaveState(); S.larpy+=best.m.boss?3:0; if(best.room>=0&&!mobs.some(m=>m.alive&&m.room===best.room)){ QUESTS.event('room',best.room); noteRoomClear(dun&&dun.rooms[best.room]&&dun.rooms[best.room].name); } } const parts=GATHERING.partsFor(best.m).map(q=>GATHERING.R[q[0]].name).filter((v,i,a)=>a.indexOf(v)===i);

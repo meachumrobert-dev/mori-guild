@@ -84,18 +84,16 @@ function trollFor(seed, index){
   if(seed==null||seed==='') return (index%4)===3;
   return unit(hash(String(seed)+'|troll|'+index))<0.22;
 }
-/* A plank deck is just a small bridge. A guard waits under some of them.
-   A living bridge, the deck itself, is rare and never the same as the guard. */
-function crossing(seed, index, tech){
+/* A troll hides under a normal span. The living bridge is rare, small, and the
+   deck itself. A long gap is never that small deck: it stays a normal span. */
+function crossing(seed, index, tech, span){
   const style=styleFor(seed, index, tech);
-  if(seed==null||seed===''){
-    const guard=(index%4)===3;
-    const living=(index%19)===18;
-    return {style:guard&&!living?'plank':style, guard:guard&&!living, living:living, troll:guard&&!living};
-  }
-  const living=unit(hash(String(seed)+'|living|'+index))<0.06;
-  const guard=!living&&style==='plank'&&unit(hash(String(seed)+'|guard|'+index))<0.55;
-  return {style:style, guard:guard, living:living, troll:guard};
+  let living;
+  if(seed==null||seed==='') living=(index%19)===18;
+  else living=unit(hash(String(seed)+'|living|'+index))<0.06;
+  if(living&&span>18) living=false;
+  if(living) return {style:'plank', living:true, troll:false, lurk:false, guard:false};
+  return {style:style, living:false, troll:true, lurk:true, guard:false};
 }
 function grade(pts, opt){
   opt=opt||{};
@@ -193,11 +191,11 @@ function build(segs, heightAt, opt){
       const yaw=Math.atan2(run.x1-run.x0, run.z1-run.z0);
       const deck=span+2.4;
       const bays=Math.max(1, Math.round(deck/4));
-      const kind=crossing(opt.bridgeSeed, bridges.length, opt.tech|0);
+      const kind=crossing(opt.bridgeSeed, bridges.length, opt.tech|0, deck);
       const b={id:'br-'+id+'-'+bridges.length, kind:'bridge', mesh:true, road:id, snap:true,
         x:(run.x0+run.x1)/2, z:(run.z0+run.z1)/2, y:Math.max(run.y0, run.y1),
         span:deck, bays, piece:deck/bays, r:Math.max(3, span*0.35), yaw, tech:opt.tech|0,
-        style:kind.style, troll:kind.troll, guard:kind.guard, living:kind.living,
+        style:kind.style, troll:kind.troll, lurk:kind.lurk, guard:kind.guard, living:kind.living,
         x0:run.x0, z0:run.z0, x1:run.x1, z1:run.z1};
       bridges.push(b);
       meshes.push(b);

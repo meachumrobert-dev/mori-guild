@@ -188,6 +188,33 @@ function spawnCrit(c){ if(crit.some(q=>q.key===c.key)) return; const dd=G().dep[
   crit.push({key:c.key, kind:c.kind, m, g, x:c.x, z:c.z, hx:c.x, hz:c.z, alive:true, ag:false, cd:1.5, hit:0, wt:0, tx:c.x, tz:c.z, critter:true, room:-1}); }
 function removeCrit(c){ X.scene.remove(c.g); const i=crit.indexOf(c); if(i>=0) crit.splice(i,1); }
 function updateCrit(dt){ const p=X.player.pos; for(const c of crit){ if(!c.alive) continue; const dx=p.x-c.x, dz=p.z-c.z, d=Math.hypot(dx,dz);
+    if(c.lurk||c.planted){
+      const mode=window.TROLLS?TROLLS.mind(c,d):(c.ag?'chase':'hide');
+      if(c.lurk&&mode==='hide'){
+        c.x=c.hx; c.z=c.hz; c.climb=0;
+        c.g.position.set(c.x,(c.deckY==null?X.SW.heightAt(c.x,c.z):c.deckY)-3.1,c.z);
+        if(c.hit>0) c.hit-=dt;
+        continue;
+      }
+      if(c.lurk&&mode==='climb'){
+        if(!(c.climb>0)){ c.climb=TROLLS.CLIMB; if(!c.said){ c.said=true; X.log(TROLLS.climbLine()); } }
+        c.climb-=dt;
+        const u=1-Math.max(0,c.climb)/TROLLS.CLIMB;
+        const under=(c.deckY==null?X.SW.heightAt(c.hx,c.hz):c.deckY)-3.1;
+        const top=X.SW.heightAt(c.hx,c.hz);
+        c.g.position.set(c.hx, under+(top-under)*Math.min(1,u), c.hz);
+        c.g.rotation.y=Math.atan2(dx,dz);
+        if(c.climb<=0) c.climbed=true;
+        continue;
+      }
+      if(c.planted){
+        if(mode==='attack'&&!c.said){ c.said=true; if(c.g&&c.g.userData) c.g.userData.wake=1; X.log(TROLLS.wakeLine()); }
+        if(c.hit>0) c.hit-=dt;
+        c.cd-=dt;
+        if(c.ag&&d<=(c.bridgeR||6)&&c.cd<=0){ c.cd=1.8; X.foeAttack(c); }
+        continue;
+      }
+    }
     if(!c.ag&&(c.hit>0||(c.kind==='wolf'&&d<4.5))) c.ag=true; if(c.ag&&d>26) c.ag=false;
     const reach=c.m.size*0.6+0.9; let mx=0, mz=0, sp=0;
     if(c.ag&&d>reach){ mx=dx/d; mz=dz/d; sp=c.m.speed; }

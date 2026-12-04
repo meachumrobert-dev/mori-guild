@@ -396,9 +396,8 @@ function placeBridge(b){
   const mat=new T.MeshLambertMaterial({color:spec.style==='arch'?'#8a877c':'#6a4a2a', depthWrite:true, transparent:false, side:T.FrontSide});
   const mesh=new T.Mesh(g, mat);
   mesh.position.set(b.x, b.y+ROADS.LIFT, b.z); mesh.rotation.y=b.yaw||0;
-  mesh.name='bridge'; mesh.userData.bridge=spec.style; mesh.userData.living=!!b.living; mesh.userData.guard=!!b.troll; mesh.userData.terrain=true; siteRoot.add(mesh);
+  mesh.name='bridge'; mesh.userData.bridge=spec.style; mesh.userData.bridgeId=b.id; mesh.userData.living=!!b.living; mesh.userData.terrain=true; siteRoot.add(mesh);
   if(b.living){ [-0.45,0.45].forEach(x=>{ const eye=new T.Mesh(new T.SphereGeometry(0.22,8,6), new T.MeshBasicMaterial({color:'#ffd27a'})); eye.position.set(x, 0.72, 0.2); mesh.add(eye); }); }
-  if(b.troll&&!b.living){ const body=new T.Mesh(new T.BoxGeometry(0.55,0.9,0.4), new T.MeshLambertMaterial({color:'#5a7a48'})); body.position.set(0,-1.05,0); mesh.add(body); const head=new T.Mesh(new T.SphereGeometry(0.22,8,6), new T.MeshLambertMaterial({color:'#6a8a58'})); head.position.set(0,-0.5,0.1); mesh.add(head); }
 }
 function buildSite(){
   const id=F.id, st=F.stage, inf=F.info; const rnd=P.rngFor(P.seed,'site',id); const A=F.A;

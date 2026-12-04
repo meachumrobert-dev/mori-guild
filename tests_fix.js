@@ -45,14 +45,21 @@ const ocean=ROADS.build([[0,0,900,0]], ()=>-2, {seaY:0, step:30, sway:0, cap:8})
 ok(ocean.bridges.length===0, 'a road that never finds the far bank does not lay a kilometer deck');
 ok(deck.style==='trestle', 'an ordinary crossing is a trestle, not a plaza');
 const crossings=ROADS.build([[0,0,90,0],[100,0,190,0],[0,100,90,100],[100,100,190,100]], x=>{ const u=x%100; return u<40?-1:3; }, {seaY:0, step:30, gap:100, cap:4, sway:0});
-ok(crossings.bridges.length>=4&&crossings.bridges[3].style==='plank'&&crossings.bridges[3].troll&&!crossings.bridges[3].living, 'some crossings are small bridges with a troll under them');
-let live=0, plain=0, guard=0;
-for(let i=0;i<80;i++){ const c=ROADS.crossing('span-'+i, i, 0); if(c.living) live++; else if(c.troll) guard++; else plain++; }
-ok(live>0&&live<12&&plain>20&&guard>0, 'a living bridge is rare; most spans are ordinary, and some keep a separate guard ('+live+' living, '+guard+' guarded, '+plain+' plain)');
-const same=ROADS.crossing('span-3', 3, 0);
-ok(same.living===ROADS.crossing('span-3', 3, 0).living&&!(same.living&&same.troll), 'the same bridge seed repeats, and a living deck is not also a guard');
+ok(crossings.bridges.length>=4&&crossings.bridges[3].style==='plank'&&crossings.bridges[3].troll&&crossings.bridges[3].lurk&&!crossings.bridges[3].living, 'an ordinary small plank still has a troll hiding under it');
+let live=0, lurk=0, both=0, longLive=0;
+for(let i=0;i<80;i++){ const c=ROADS.crossing('span-'+i, i, 0); const far=ROADS.crossing('span-'+i, i, 0, 40); if(c.living){ live++; if(c.style!=='plank'||c.troll) both++; } else if(c.troll&&c.lurk) lurk++; if(far.living) longLive++; }
+ok(live>0&&live<12&&lurk>60&&both===0&&longLive===0, 'a living bridge is a rare short plank, and a long gap keeps its troll underneath ('+live+' living)');
 const TR=require('./js/trolls.js');
-ok(/planks blink/.test(TR.telegraph('living'))&&/under the bridge/.test(TR.telegraph('guard'))&&/creaks/.test(TR.telegraph()), 'a living bridge is telegraphed apart from the guard');
+const hidden={lurk:true, ag:false, hit:0, climbed:false, bridgeR:6};
+ok(TR.mind(hidden, 10)==='hide'&&!hidden.ag, 'a troll under a normal bridge stays hidden until you are close');
+ok(TR.mind(hidden, 4)==='climb'&&hidden.ag, 'it climbs out when aggroed');
+hidden.climbed=true;
+ok(TR.mind(hidden, 8)==='chase', 'then it uses the normal chase');
+ok(TR.mind(hidden, 30)==='hide'&&!hidden.ag&&!hidden.climbed, 'the leash sends it back under the bridge');
+const liveDeck={planted:true, ag:false, hit:0, bridgeR:6};
+ok(TR.mind(liveDeck, 5)==='attack'&&liveDeck.ag, 'the small living bridge itself attacks when you step on it');
+ok(TR.mind(liveDeck, 40)==='idle'&&!liveDeck.ag, 'the living bridge does not chase off its span');
+ok(/small bridge is the troll/.test(TR.telegraph('living'))&&/hiding under/.test(TR.telegraph('lurk')), 'the warning names which one is the monster');
 global.window=global;
 require('./js/srd.js');
 const tr=global.SRD.MONSTERS.troll;
