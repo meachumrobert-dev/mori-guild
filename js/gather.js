@@ -56,7 +56,8 @@ const CRIT={forest:'wolf',taiga:'wolf',grass:'wolf',steppe:'wolf',tundra:'wolf',
 /* monster parts by SRD creature type (+ specific creature, + template) */
 const PARTS={ direrat:[['rat_hide',1,2],['rat_incisor',0,1]], wolf:[['wolf_pelt',1,1],['wolf_fang',1,2]], monitor:[['lizard_scales',1,3],['lizard_hide',0,1]],
   firebeetle:[['beetle_chitin',1,2],['fire_gland',0,1]], skeleton:[['bone_shards',2,4]], zombie:[['grave_bone',1,2],['bone_shards',0,2]], grayooze:[['ooze_ichor',1,2]],
-  _animal:[['rat_hide',1,1]], _undead:[['bone_shards',1,3]], _ooze:[['ooze_ichor',1,1]], _vermin:[['beetle_chitin',1,1]] };
+  _animal:[['rat_hide',1,1]], _undead:[['bone_shards',1,3]], _ooze:[['ooze_ichor',1,1]], _vermin:[['beetle_chitin',1,1]],
+  _humanoid:[['wolf_pelt',0,1]], _elemental:[['fire_gland',0,1]], _plant:[['deadfall',1,2]], _magical:[['wolf_pelt',0,1]] };
 const TPL_PART={fiendish:'fiend_ichor', celestial:'celestial_ichor', halffiend:'fiend_horn', skeleton:'bone_shards', zombie:'grave_bone', undead:'grave_dust'};
 
 let X=null; const CELL=26; const cells=new Map(); let nodes=[]; let crit=[]; const carc=[]; let lastPC=null, scanT=0, regionKey=null, dirty=true, warmT=0, depT=0;

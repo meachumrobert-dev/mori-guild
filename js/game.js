@@ -1245,26 +1245,33 @@ let dun=null, mobs=[], chests=[], dunLvl=1;
 let dunRet=null, dunName='The Undercroft';
 function enterDungeon(o){ o=o&&o.ret?o:null;
   if(crOpen) return; dunRet=o?o.ret:null; dunName=o?o.name:'The Undercroft'; closeModal(); document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open'));
-  GATHERING.clearDungeon(); dun=W.buildDungeon(); mode='dungeon'; LORE.unlockFlag('enter_dungeon'); mobs=[]; chests=[]; dunLvl=1+S.clears+(o?o.lvl:0);
-  const plan=[[0,['direrat','direrat']],[1,['skeleton','skeleton','direrat']],[2,['zombie','skeleton','zombie']],[3,['grayooze']]];
-  const tmplFor=k=>{ if(k==='grayooze') return Math.random()<0.6?['halffiend','undead','fiendish'][SRD.rnd(3)-1]:'none'; if(Math.random()>0.35) return 'none';
+  GATHERING.clearDungeon(); mode='dungeon'; LORE.unlockFlag('enter_dungeon'); mobs=[]; chests=[]; dunLvl=1+S.clears+(o?o.lvl:0);
+  let DS0=S.dun[dunName]; const layoutSeed=(DS0&&DS0.layoutSeed)||((S.seed||'mori')+'|'+(dunName||'undercroft'));
+  const themeId=(DS0&&DS0.theme)||(window.DUNGEONS?DUNGEONS.pick(layoutSeed):'crypt');
+  const spec=window.DUNGEONS?DUNGEONS.plan(layoutSeed, themeId):null;
+  dun=W.buildDungeon(spec); if(spec){ dun.theme=spec.theme; }
+  const plan=(dun.encounters&&dun.encounters.length)?dun.encounters:[[0,['direrat','direrat']],[1,['skeleton','skeleton','direrat']],[2,['zombie','skeleton','zombie']],[3,['grayooze']]];
+  const tmplFor=k=>{ if(k==='grayooze'||k===(spec&&spec.theme&&spec.theme.boss)) return Math.random()<0.6?['halffiend','undead','fiendish'][SRD.rnd(3)-1]:'none'; if(Math.random()>0.35) return 'none';
     const opts=k==='direrat'?['fiendish','celestial','halffiend','zombie']:['fiendish','undead','halffiend','celestial']; return opts[SRD.rnd(opts.length)-1]; };
   // v3.2: progress is kept on retreat — slain foes stay slain, opened chests stay open, until the dungeon is cleared through the portal
-  let DS=S.dun[dunName]; const resume=!!DS; if(!DS) DS=S.dun[dunName]={tm:[], dead:[], open:[], rested:false, lvl:dunLvl}; else dunLvl=Math.max(dunLvl,DS.lvl||dunLvl);
-  let mi=0; plan.forEach(([ri,list])=>{ const r=dun.rooms[ri]; list.forEach((k,i)=>{ const idx=mi++; if(DS.tm[idx]==null) DS.tm[idx]=tmplFor(k); const made=SRD.makeMonster(k,DS.tm[idx]); const m=SRD.scaleMonster?SRD.scaleMonster(made, dunLvl):made; const g=W.creatureMesh(m);
-    const a=dun.tw(r.x0+1+SRD.rnd(r.x1-r.x0-2), r.y0+1+SRD.rnd(r.y1-r.y0-2)); if(ri===3){ a[0]=dun.center(r)[0]; a[1]=dun.center(r)[1]; }
+  let DS=S.dun[dunName]; const resume=!!DS; if(!DS) DS=S.dun[dunName]={tm:[], dead:[], open:[], rested:false, lvl:dunLvl, theme:themeId, layoutSeed:layoutSeed}; else dunLvl=Math.max(dunLvl,DS.lvl||dunLvl);
+  const lastRoom=dun.rooms.length-1;
+  let mi=0; plan.forEach(([ri,list])=>{ const r=dun.rooms[ri]; if(!r) return; list.forEach((k,i)=>{ const idx=mi++; if(!SRD.MONSTERS[k]) return; if(DS.tm[idx]==null) DS.tm[idx]=tmplFor(k); const made=SRD.makeMonster(k,DS.tm[idx]); if(ri===lastRoom) made.boss=true; const depth=dunLvl+Math.floor(ri/2); const m=SRD.scaleMonster?SRD.scaleMonster(made, depth):made; const g=W.creatureMesh(m);
+    const a=dun.tw(r.x0+1+SRD.rnd(Math.max(1,r.x1-r.x0-2)), r.y0+1+SRD.rnd(Math.max(1,r.y1-r.y0-2))); if(ri===lastRoom){ a[0]=dun.center(r)[0]; a[1]=dun.center(r)[1]; }
     const dead=DS.dead.includes(idx); g.position.set(a[0],0,a[1]); g.visible=!dead; dun.scene.add(g); mobs.push({m, g, x:a[0], z:a[1], cd:1+Math.random(), alive:!dead, room:ri, hit:0, idx, ag:false}); }); });
-  [[1,false],[2,false],[3,true]].forEach(([ri,big],ci)=>{ const r=dun.rooms[ri]; const a=dun.tw(r.x1-1, r.y0+1); const g=W.chestMesh(big); g.position.set(a[0],0,a[1]); dun.scene.add(g); const open=DS.open.includes(ci); if(open&&g.userData.lid) g.userData.lid.rotation.x=-1.9; chests.push({g,x:a[0],z:a[1],big,open,room:ri,ci}); });
-  { const a=dun.tw(8,22), b=dun.tw(9,23); const cx=(a[0]+b[0])/2, cz=(a[1]+b[1])/2; const fire=new T.Group(); // mid-dungeon rest spot: a safe alcove between the Ossuary and the Chapel
+  const chestPlan=(dun.chestPlan&&dun.chestPlan.length)?dun.chestPlan:[{room:1,big:false},{room:2,big:false},{room:lastRoom,big:true}];
+  chestPlan.forEach((c,ci)=>{ const ri=c.room, big=!!c.big; const r=dun.rooms[ri]; if(!r) return; const a=dun.tw(r.x1-1, r.y0+1); const g=W.chestMesh(big); g.position.set(a[0],0,a[1]); dun.scene.add(g); const open=DS.open.includes(ci); if(open&&g.userData.lid) g.userData.lid.rotation.x=-1.9; chests.push({g,x:a[0],z:a[1],big,open,room:ri,ci}); });
+  dun.camps=[]; const campTiles=(spec&&spec.camps&&spec.camps.length)?spec.camps:[[8,22]];
+  campTiles.forEach(t=>{ const a=dun.tw(t[0],t[1]); const cx=a[0], cz=a[1]; const fire=new T.Group();
     for(let i=0;i<5;i++){ const l=new T.Mesh(new T.CylinderGeometry(0.07,0.07,0.9,5), new T.MeshStandardMaterial({color:'#5a3a22'})); l.rotation.z=Math.PI/2; l.rotation.y=i*Math.PI/5*2; l.position.y=0.08; fire.add(l); }
     const fl=new T.Mesh(new T.ConeGeometry(0.3,0.8,7), new T.MeshStandardMaterial({color:'#ff9a3c', emissive:'#ff7a1a', emissiveIntensity:2})); fl.position.y=0.45; fire.add(fl);
     if(window.MT&&MT.on){ const a=MT.sprite('flame_fire',0.95,1.3), b=MT.sprite('flame_fire',0.6,0.85); if(a&&b){ fl.material.visible=false; a.position.y=-0.4; b.position.set(0.18,-0.4,0.1); fl.add(a,b); } } // Mori Templates: filmed flames
-    const pl=new T.PointLight('#ffae5a',6,9); pl.position.y=1.0; fire.add(pl); fire.position.set(cx,0,cz); dun.scene.add(fire); dun.camp={x:cx,z:cz,g:fire,flame:fl,light:pl}; }
-  if(resume) setTimeout(()=>log('You return to '+dunName+'. '+DS.dead.length+' foes are already down and '+DS.open.length+' chests already open — your progress was kept.'+(DS.rested?'':' The campfire alcove past the Ossuary is still unused.')),60);
+    const pl=new T.PointLight('#ffae5a',6,9); pl.position.y=1.0; fire.add(pl); fire.position.set(cx,0,cz); dun.scene.add(fire); const camp={x:cx,z:cz,g:fire,flame:fl,light:pl}; dun.camps.push(camp); if(!dun.camp) dun.camp=camp; });
+  if(resume) setTimeout(()=>log('You return to '+dunName+'. '+DS.dead.length+' foes are already down and '+DS.open.length+' chests already open — your progress was kept.'+(DS.rested?'':' The campfires along the way are still unused.')),60);
   scene.remove(player.model); dun.scene.add(player.model); comps.forEach((c,i)=>{ scene.remove(c.model); dun.scene.add(c.model); c.pos.set(dun.start[0]-1+i,0,dun.start[1]+1); });
   player.pos.set(dun.start[0],0,dun.start[1]); player.face=Math.PI; camYaw=0; trail.length=0;
   if(!renderer.shadowMap.enabled) dun.lights.forEach(l=>l.castShadow=false);
-  log(dunName+' — '+dun.rooms.map(r=>r.name).join(' → ')+'. Templates: '+([...new Set(mobs.map(x=>x.m.tmpl).filter(t=>t!=='none'))].map(t=>SRD.TEMPLATES[t].name).join(', ')||'none this time'));
+  log((dun.theme?dun.theme.name+' · ':'')+dunName+' — '+dun.rooms.map(r=>r.name).join(' → ')+'. Templates: '+([...new Set(mobs.map(x=>x.m.tmpl).filter(t=>t!=='none'))].map(t=>SRD.TEMPLATES[t].name).join(', ')||'none this time'));
 }
 function leaveDungeon(msg){ if(mode!=='dungeon') return; dunSaveState(); if(S.dun[dunName]) S.dun[dunName].rested=false; GATHERING.clearDungeon(); mode='world'; dismissRoll();
   const card=$('modalCard'); if(card&&/Loot chest|Boss chest/.test(card.textContent||'')) closeModal();
@@ -1275,12 +1282,12 @@ function zeroReturn(){ const keep=S.inv.some(i=>i.equipped&&i.fx&&i.fx.zeroKeep)
   if(mode==='dungeon'){ leaveDungeon(); } if(!atGuild()) travelTo(guildId,true); const h=W.STATIONS.hall; player.pos.set(h.x,0,h.z+7); comps.forEach((c,i)=>c.pos.set(h.x-1+i,0,h.z+8.5));
   modal('<h3>⭕ Zero-Return</h3><div class="quote">Your HP hit zero. The Guild calls you home to re-center.</div><div>'+(keep?'Your Zero-Return Band glows — you keep all your gold.':'You dropped '+lost+' gold on the way back.')+'</div>'); save(); }
 function dungeonTargets(){ const t=GATHERING.targets(); chests.forEach(c=>{ if(!c.open) t.push({x:c.x,z:c.z,r:2.2,label:(c.big?'💎 Boss chest':'📦 Loot chest')+' — roll d%',act:()=>openChest(c)}); });
-  if(dun.camp) t.push({x:dun.camp.x,z:dun.camp.z,r:2.6,label:(S.dun[dunName]||{}).rested?'🔥 Campfire (used this visit)':'🔥 Rest at the campfire (full heal, once this visit)',act:restAtCamp});
+  (dun.camps&&dun.camps.length?dun.camps:(dun.camp?[dun.camp]:[])).forEach(c=>t.push({x:c.x,z:c.z,r:2.6,label:(S.dun[dunName]||{}).rested?'🔥 Campfire (used this visit)':'🔥 Rest at the campfire (full heal, once this visit)',act:restAtCamp}));
   t.push({x:dun.exitAt[0],z:dun.exitAt[1],r:2.6,label:dunRet?'🪜 Climb back out':'🪜 Climb back to the Guild',act:()=>leaveDungeon('You climb out of the Undercroft.')});
   if(!mobs.some(m=>m.alive&&m.m.boss)) t.push({x:dun.portalAt[0],z:dun.portalAt[1],r:2.4,label:'🌀 Portal home (cleared!)',act:()=>{ S.clears++; delete S.dun[dunName]; S.hp=stats().maxHp; leaveDungeon(dunName+' cleared! Level up: you are now level '+charLevel()+' ('+S.hp+' HP). Dungeons feel deeper next time (treasure level '+treasureLevel()+').'); }});
   return t; }
-function openChest(c){ if(c.room===3&&mobs.some(m=>m.alive&&m.m.boss)){ log('The ooze guards the boss chest. Defeat it first!'); return; }
-  if(c.room<3&&mobs.some(m=>m.alive&&m.room===c.room)){ log('Clear the room before looting!'); return; }
+function openChest(c){ if(c.big&&mobs.some(m=>m.alive&&m.m.boss)){ const boss=mobs.filter(m=>m.alive&&m.m.boss)[0]; log((boss?boss.m.name:'The guardian')+' guards the boss chest. Defeat it first!'); return; }
+  if(!c.big&&mobs.some(m=>m.alive&&m.room===c.room)){ log('Clear the room before looting!'); return; }
   c.open=true; c.g.userData.lid.rotation.x=-1.9; dunSaveState(); const n=c.big?3:1; const res=[]; for(let i=0;i<n;i++) res.push(lootRoll(treasureLevel()+(c.big?1:0)));
   const got=res.map(t=>takeTreasure(t)); const bonus=walkUnlock(); showRoll(res[0].roll,'d% '+res[0].rolls.join(' → ')+' · '+res[0].name,'crit');
   modal('<h3>'+(c.big?'💎 Boss chest':'📦 Loot chest')+'</h3><div class="small">Random treasure, SRD-style d% tables (character level '+charLevel()+', treasure level '+treasureLevel()+(c.big?' · boss roll '+(treasureLevel()+1):'')+')</div>'+res.map(rollHtml).join('')+'<div class="small">Also found: '+bonus+'</div><div class="small">Added to bag: '+got.join(', ')+'</div>'); save(); }
@@ -1315,12 +1322,12 @@ function foeAttack(mb){ const st=stats(); if(S.buffs.halt>0&&mb.m.type==='undead
   if(r===20||(r!==1&&tot>=st.ac)){ const dm=Math.max(1,SRD.dice(mb.m.dmg)+mb.m.dmgBonus); S.hp-=dm; if(window.STATIONS){ const ar=S.inv.find(i=>i.equipped&&(i.kind==='armor'||i.kind==='shield')); if(ar) STATIONS.wearItem(ar,1); } const why=(mb.raid?(mb.cause||'Beast raid')+' — ':'')+mb.m.name+' hits you for '+dm+' ('+Math.max(0,Math.round(S.hp))+'/'+st.maxHp+' HP)'; log('⚔ '+why); showRoll(r,why+' · d20 '+r+'+'+mb.m.atk+' = '+tot+' vs AC '+st.ac,'foe'); if(S.hp<=0){ S.hp=0; zeroReturn(); } }
   else showRoll(r,mb.m.name+': d20 '+r+'+'+mb.m.atk+' = '+tot+' vs AC '+st.ac+' — misses','foe'); }
 function noteRoomClear(name){ S.roomClears=(S.roomClears||0)+1; log('🕳 Room cleared'+(name?': '+name:'')+' ('+S.roomClears+' so far). Full dungeon clears stay '+(S.clears||0)+' — those are the boss portal, and they are what raise your level.'); }
-function dunRoomAt(x,z){ if(!dun) return -1; const tx=Math.floor(x/2+13), ty=Math.floor(z/2+23); return dun.rooms.findIndex(r=>tx>=r.x0&&tx<=r.x1&&ty>=r.y0&&ty<=r.y1); }
+function dunRoomAt(x,z){ if(!dun||!dun.grid) return -1; const Wt=dun.grid[0].length, Ht=dun.grid.length; const tx=Math.floor(x/2+Wt/2), ty=Math.floor(z/2+Ht/2); return dun.rooms.findIndex(r=>tx>=r.x0&&tx<=r.x1&&ty>=r.y0&&ty<=r.y1); }
 function dunRoomName(){ const i=dunRoomAt(player.pos.x,player.pos.z); return i>=0?dun.rooms[i].name:(dun&&dun.camp&&Math.hypot(player.pos.x-dun.camp.x,player.pos.z-dun.camp.z)<5?'campfire alcove':''); }
 function dunSaveState(){ const DS=S.dun[dunName]; if(!DS) return; DS.dead=mobs.filter(m=>!m.alive).map(m=>m.idx); DS.open=chests.filter(c=>c.open).map(c=>c.ci); DS.lvl=dunLvl; }
 function restAtCamp(){ const DS=S.dun[dunName]; if(DS&&DS.rested){ log('You already rested on this visit. Leave and come back if you need the fire again.'); return false; }
   if(mobs.some(m=>m.alive&&m.ag&&Math.hypot(m.x-player.pos.x,m.z-player.pos.z)<14)){ log('You can\'t rest with enemies hunting you!'); return false; }
-  const mx=stats().maxHp, got=mx-S.hp; S.hp=mx; if(DS) DS.rested=true; if(dun.camp){ dun.camp.light.intensity=1.5; dun.camp.flame.scale.setScalar(0.4); }
+  const mx=stats().maxHp, got=mx-S.hp; S.hp=mx; if(DS) DS.rested=true; (dun.camps||(dun.camp?[dun.camp]:[])).forEach(c=>{ c.light.intensity=1.5; c.flame.scale.setScalar(0.4); });
   log('🔥 You rest at the campfire: +'+got+' HP (full). Once this visit — leaving the dungeon relights it.'); save(); return true; }
 function updateDungeon(dt){
   const st=stats(); const proom=dunRoomAt(player.pos.x,player.pos.z);

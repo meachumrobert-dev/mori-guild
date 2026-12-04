@@ -16,7 +16,34 @@ const MONSTERS={
   /* v3.4 overland critters (SRD 3.5 stat lines, simplified) */
   wolf:     {name:'Wolf',            hp:'2d8+4', ac:14, atk:3, dmg:'1d6+1', color:'#7a7468', size:1.0, speed:4.2, xp:2, shape:'wolf', type:'animal'},
   monitor:  {name:'Monitor Lizard',  hp:'3d8+9', ac:15, atk:5, dmg:'1d8+4', color:'#5f6b3a', size:1.0, speed:2.6, xp:3, shape:'lizard', type:'animal', reptile:true},
-  firebeetle:{name:'Giant Fire Beetle',hp:'1d8', ac:16, atk:1, dmg:'2d4',   color:'#7a2a1a', size:0.8, speed:2.6, xp:1, shape:'beetle', type:'vermin'}
+  firebeetle:{name:'Giant Fire Beetle',hp:'1d8', ac:16, atk:1, dmg:'2d4',   color:'#7a2a1a', size:0.8, speed:2.6, xp:1, shape:'beetle', type:'vermin'},
+  ghoul:    {name:'Ghoul',           hp:'2d12',  ac:14, atk:4, dmg:'1d6+1', color:'#8a9a6a', size:1.0, speed:2.2, xp:2, shape:'folk', type:'undead'},
+  wight:    {name:'Wight',           hp:'4d12',  ac:15, atk:3, dmg:'1d4+1', color:'#6a6a78', size:1.05, speed:2.2, xp:4, shape:'skel', type:'undead'},
+  shadow:   {name:'Shadow',         hp:'3d12',  ac:13, atk:3, dmg:'1d6',   color:'#2a2438', size:1.0, speed:2.6, xp:4, shape:'folk', type:'undead'},
+  mummy:    {name:'Mummy',          hp:'8d12+3',ac:20, atk:7, dmg:'1d6+4', color:'#c2b48a', size:1.1, speed:1.5, xp:6, shape:'skel', type:'undead'},
+  wraith:   {name:'Wraith',         hp:'5d12',  ac:15, atk:5, dmg:'1d4+1', color:'#3a4a5a', size:1.3, speed:2.4, xp:8, shape:'skel', type:'undead'},
+  boar:     {name:'Boar',           hp:'3d8+12',ac:16, atk:4, dmg:'1d8+3', color:'#6a4a3a', size:0.9, speed:3.2, xp:2, shape:'beast', type:'animal'},
+  blackbear:{name:'Black Bear',     hp:'3d8+6', ac:13, atk:4, dmg:'1d4+2', color:'#3a2a22', size:1.3, speed:2.8, xp:3, shape:'beast', type:'animal'},
+  direwolf: {name:'Dire Wolf',      hp:'6d8+18',ac:14, atk:7, dmg:'1d8+4', color:'#4a4a4e', size:1.4, speed:4.0, xp:4, shape:'beast', type:'animal'},
+  owlbear:  {name:'Owlbear',        hp:'5d10+25',ac:15, atk:7, dmg:'1d6+5', color:'#8a6a3a', size:1.6, speed:2.6, xp:6, shape:'beast', type:'magical'},
+  stirge:   {name:'Stirge',         hp:'1d8',   ac:16, atk:6, dmg:'1d3',   color:'#6a3030', size:0.45, speed:3.0, xp:1, shape:'vermin', type:'magical'},
+  spider:   {name:'Monstrous Spider',hp:'2d8+2',ac:14, atk:4, dmg:'1d6',  color:'#2a2a28', size:0.8, speed:2.6, xp:2, shape:'vermin', type:'vermin'},
+  shambler: {name:'Shambling Mound',hp:'8d8+24',ac:20, atk:8, dmg:'2d6+5', color:'#3a5a32', size:1.7, speed:1.6, xp:6, shape:'beast', type:'plant'},
+  tendriculos:{name:'Tendriculos',  hp:'9d8+54',ac:16, atk:9, dmg:'2d6+5', color:'#4a6a30', size:1.8, speed:1.5, xp:6, shape:'beast', type:'plant'},
+  goblin:   {name:'Goblin',         hp:'1d8+1', ac:15, atk:2, dmg:'1d6',   color:'#6a8a4a', size:0.7, speed:2.6, xp:1, shape:'folk', type:'humanoid'},
+  hobgoblin:{name:'Hobgoblin',      hp:'1d8+2', ac:15, atk:2, dmg:'1d8+1', color:'#8a4a32', size:1.0, speed:2.4, xp:2, shape:'folk', type:'humanoid'},
+  bugbear:  {name:'Bugbear',        hp:'3d8+3', ac:16, atk:5, dmg:'1d8+2', color:'#6a5a3a', size:1.2, speed:2.2, xp:3, shape:'folk', type:'humanoid'},
+  worg:     {name:'Worg',           hp:'4d8+8', ac:14, atk:5, dmg:'1d6+2', color:'#4a4a46', size:1.2, speed:3.6, xp:3, shape:'beast', type:'magical'},
+  hobcaptain:{name:'Hobgoblin Captain',hp:'4d8+8',ac:17, atk:6, dmg:'1d8+2', color:'#a05030', size:1.05, speed:2.3, xp:6, shape:'folk', type:'humanoid'},
+  centipede:{name:'Monstrous Centipede',hp:'1d8', ac:14, atk:2, dmg:'1d4', color:'#8a3a2a', size:0.7, speed:2.4, xp:1, shape:'vermin', type:'vermin'},
+  gelcube:  {name:'Gelatinous Cube',hp:'4d10+12',ac:4, atk:3, dmg:'1d6',  color:'#d8e4c8', size:1.6, speed:1.2, xp:4, shape:'slime', type:'ooze'},
+  ochrejelly:{name:'Ochre Jelly',   hp:'6d10+36',ac:4, atk:4, dmg:'2d4',  color:'#c4a05a', size:1.5, speed:1.2, xp:5, shape:'slime', type:'ooze'},
+  blackpudding:{name:'Black Pudding',hp:'10d10+30',ac:3, atk:5, dmg:'2d6', color:'#1a1a1c', size:2.0, speed:1.2, xp:8, shape:'slime', type:'ooze'},
+  hellhound:{name:'Hell Hound',     hp:'4d8+8', ac:16, atk:5, dmg:'1d8+1', color:'#6a2a22', size:1.1, speed:3.4, xp:4, shape:'beast', type:'elemental'},
+  magmin:   {name:'Magmin',         hp:'2d8+2', ac:16, atk:3, dmg:'1d6',   color:'#e06020', size:0.7, speed:2.4, xp:3, shape:'folk', type:'elemental'},
+  azer:     {name:'Azer',           hp:'2d8+2', ac:16, atk:4, dmg:'1d8+1', color:'#c45a28', size:0.85, speed:2.2, xp:3, shape:'folk', type:'elemental'},
+  salamander:{name:'Salamander',    hp:'7d8+14',ac:18, atk:9, dmg:'1d8+2', color:'#e07030', size:1.3, speed:2.4, xp:6, shape:'folk', type:'elemental'},
+  fireelem: {name:'Fire Elemental', hp:'8d8+16', ac:17, atk:8, dmg:'2d6',  color:'#ff5a1a', size:1.8, speed:2.6, xp:8, shape:'elemental', type:'elemental'}
 };
 /* SRD templates applied to creatures: tint, aura and stat adjustments */
 const TEMPLATES={

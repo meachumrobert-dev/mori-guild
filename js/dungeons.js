@@ -1,0 +1,107 @@
+/* Dungeon themes. The map is about twice the old Undercroft.
+   A seed picks the theme, so a new world is a different crawl.
+   Monster names follow the D&D 3.5 SRD. The layout is ours. */
+(function(root){
+'use strict';
+function hash(str){ let h=2166136261; const s=String(str==null?'mori':str); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function unit(n){ let a=n|0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }
+const THEMES=[
+  {id:'crypt', name:'Undead crypt', wall:'#4a4558', floor:'#2a2630', light:'#c9b27a', prop:'bones',
+    rooms:['Gate of Bones','Ossuary','Veiled Nave','Priest Hole','Reliquary','Barrow Hall','King\'s Rest','Wraith Stair'],
+    bands:[['skeleton','skeleton','zombie'],['ghoul','skeleton','zombie'],['wight','ghoul','shadow'],['wight','shadow','mummy']],
+    boss:'wraith'},
+  {id:'caves', name:'Beast caves', wall:'#5a5348', floor:'#3a342c', light:'#e0a060', prop:'nest',
+    rooms:['Den Mouth','Rat Hollow','Wolf Run','Bear Shelf','Lizard Pool','Dire Bend','Owlbear Lair','The Deep Den'],
+    bands:[['direrat','wolf','boar'],['wolf','blackbear','monitor'],['direwolf','boar','blackbear'],['direwolf','owlbear','monitor']],
+    boss:'owlbear'},
+  {id:'ruins', name:'Overgrown ruins', wall:'#4a5840', floor:'#2e3828', light:'#b6d48a', prop:'moss',
+    rooms:['Fallen Gate','Vine Court','Root Cellar','Bird Stair','Moss Nave','Thorn Hall','Mound','Heartroot'],
+    bands:[['wolf','stirge','boar'],['stirge','spider','boar'],['shambler','spider','wolf'],['tendriculos','shambler','boar']],
+    boss:'shambler'},
+  {id:'warren', name:'Goblin warren', wall:'#5a4030', floor:'#3a2a22', light:'#ffb060', prop:'crate',
+    rooms:['Sentry Hole','Cook Den','Worg Kennel','Scrap Hall','Hobgoblin Watch','Bugbear Nest','Captain\'s Room','The Deep Warren'],
+    bands:[['goblin','goblin','direrat'],['goblin','hobgoblin','worg'],['hobgoblin','bugbear','worg'],['bugbear','hobgoblin','worg']],
+    boss:'hobcaptain'},
+  {id:'sewers', name:'Vermin sewers', wall:'#3a4038', floor:'#243028', light:'#8fd0a0', prop:'pipe',
+    rooms:['Grate','Sluice','Beetle Pipe','Web Cistern','Cube Channel','Jelly Sump','Ooze Well','Pudding Pit'],
+    bands:[['direrat','firebeetle','centipede'],['spider','centipede','firebeetle'],['gelcube','spider','ochrejelly'],['ochrejelly','gelcube','spider']],
+    boss:'blackpudding'},
+  {id:'furnace', name:'Fire depths', wall:'#4a3028', floor:'#2a1814', light:'#ff7a3a', prop:'fire',
+    rooms:['Ash Gate','Cinder Hall','Beetle Kiln','Magmin Stair','Hound Run','Azer Forge','Salamander Bend','Elemental Heart'],
+    bands:[['firebeetle','magmin','hellhound'],['azer','hellhound','magmin'],['salamander','azer','hellhound'],['salamander','azer','fireelem']],
+    boss:'fireelem'}
+];
+function pick(seed){ return THEMES[hash(String(seed))%THEMES.length].id; }
+function themeById(id){ return THEMES.filter(t=>t.id===id)[0]||THEMES[0]; }
+function carve(grid,x0,y0,x1,y1){
+  const H=grid.length, W=grid[0].length;
+  const xa=Math.max(1,Math.min(x0,x1)), xb=Math.min(W-2,Math.max(x0,x1));
+  const ya=Math.max(1,Math.min(y0,y1)), yb=Math.min(H-2,Math.max(y0,y1));
+  for(let y=ya;y<=yb;y++) for(let x=xa;x<=xb;x++) grid[y][x]=0;
+}
+function plan(seed, themeId){
+  seed=String(seed==null?'mori':seed);
+  const theme=themeById(themeId||pick(seed));
+  const Wt=28, Ht=96;
+  const grid=[]; for(let y=0;y<Ht;y++) grid.push(new Array(Wt).fill(1));
+  const rooms=[];
+  let y=Ht-5;
+  for(let i=0;i<8;i++){
+    const wide=i===0||i===7;
+    const w=wide?11:8, h=wide?8:7;
+    const x0=(i%2===0)?3:(Wt-3-w);
+    const y1=y, y0=y-h+1;
+    rooms.push({x0:x0, y0:y0, x1:x0+w-1, y1:y1, name:theme.rooms[i]});
+    carve(grid,x0,y0,x0+w-1,y1);
+    if(i){
+      const prev=rooms[i-1];
+      const xA=Math.floor((prev.x0+prev.x1)/2);
+      const xB=Math.floor((x0+x0+w-1)/2);
+      const yMid=Math.floor((prev.y0+y1)/2);
+      carve(grid,xA,yMid,xA+1,prev.y0-1);
+      carve(grid,Math.min(xA,xB),yMid,Math.max(xA,xB)+1,yMid+1);
+      carve(grid,xB,y1+1,xB+1,yMid+1);
+    }
+    y=y0-4;
+  }
+  const camps=[];
+  [2,5].forEach(i=>{
+    const r=rooms[i];
+    const left=r.x0<Wt/2;
+    const cx=left?r.x1+1:r.x0-3;
+    const cy=Math.floor((r.y0+r.y1)/2)-1;
+    carve(grid,cx,cy,cx+2,cy+2);
+    carve(grid,left?r.x1:cx+2,cy+1,left?cx:r.x0,cy+1);
+    camps.push([cx+1, cy+1]);
+  });
+  const chests=[{room:1,big:false},{room:3,big:false},{room:5,big:false},{room:6,big:false},{room:7,big:true}];
+  const encounters=rooms.map((r,i)=>{
+    if(i===rooms.length-1) return [i,[theme.boss]];
+    const band=theme.bands[Math.min(theme.bands.length-1, Math.floor(i*theme.bands.length/ (rooms.length-1)))];
+    const n=i===0?2:(i>4?3:2);
+    const list=[];
+    for(let k=0;k<n;k++) list.push(band[hash(seed+'|'+i+'|'+k)%band.length]);
+    return [i,list];
+  });
+  return {theme:theme, Wt:Wt, Ht:Ht, grid:grid, rooms:rooms, camps:camps, chests:chests, encounters:encounters};
+}
+function walkable(plan){
+  const g=plan.grid, H=g.length, W=g[0].length;
+  const seen=[]; for(let y=0;y<H;y++) seen.push(new Array(W).fill(0));
+  const start=plan.rooms[0];
+  const q=[[Math.floor((start.x0+start.x1)/2), Math.floor((start.y0+start.y1)/2)]];
+  seen[q[0][1]][q[0][0]]=1;
+  for(let i=0;i<q.length;i++){
+    const x=q[i][0], y=q[i][1];
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{
+      const nx=x+dx, ny=y+dy;
+      if(g[ny]&&g[ny][nx]===0&&!seen[ny][nx]){ seen[ny][nx]=1; q.push([nx,ny]); }
+    });
+  }
+  const rooms=plan.rooms.every(r=>seen[Math.floor((r.y0+r.y1)/2)][Math.floor((r.x0+r.x1)/2)]);
+  const camps=plan.camps.every(c=>seen[c[1]]&&seen[c[1]][c[0]]);
+  return rooms&&camps;
+}
+root.DUNGEONS={THEMES, pick, themeById, plan, walkable, hash};
+if(typeof module!=='undefined'&&module.exports) module.exports=root.DUNGEONS;
+})(typeof window!=='undefined'?window:globalThis);

@@ -360,17 +360,25 @@ function plots(){
 }
 
 /* ---------- dungeon (tile grid, 2 m tiles) ---------- */
-function buildDungeon(){
-  const Wt=26, Ht=46, TILE=2; const grid=[]; for(let y=0;y<Ht;y++){ grid.push(new Array(Wt).fill(1)); }
-  const carve=(x0,y0,x1,y1)=>{ for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) grid[y][x]=0; };
-  const rooms=[ {x0:9,y0:38,x1:16,y1:44,name:'Entry Vault'}, {x0:4,y0:26,x1:14,y1:33,name:'Ossuary'}, {x0:13,y0:14,x1:22,y1:21,name:'Drowned Chapel'}, {x0:4,y0:1,x1:17,y1:10,name:'Ooze Pit'} ];
-  rooms.forEach(r=>carve(r.x0,r.y0,r.x1,r.y1));
-  carve(11,34,12,37); carve(13,22,14,25); carve(8,22,14,23); carve(16,11,17,13); carve(10,11,17,12);
-  const scene=new T.Scene(); scene.background=new T.Color('#07050b'); scene.fog=new T.Fog('#07050b',8,34);
+function buildDungeon(spec){
+  spec=spec&&spec.grid?spec:(window.DUNGEONS?DUNGEONS.plan('mori'):null);
+  const theme=spec&&spec.theme?spec.theme:{id:'crypt', name:'Undead crypt', wall:'#4a4550', floor:'#2e2a30', light:'#ff8a2a', prop:'bones'};
+  let Wt, Ht, grid, rooms;
+  if(spec){ Wt=spec.Wt; Ht=spec.Ht; grid=spec.grid; rooms=spec.rooms; }
+  else {
+    Wt=26; Ht=46; grid=[]; for(let y=0;y<Ht;y++) grid.push(new Array(Wt).fill(1));
+    const carve=(x0,y0,x1,y1)=>{ for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++) if(grid[y]) grid[y][x]=0; };
+    rooms=[ {x0:9,y0:38,x1:16,y1:44,name:'Entry Vault'}, {x0:4,y0:26,x1:14,y1:33,name:'Ossuary'}, {x0:13,y0:14,x1:22,y1:21,name:'Drowned Chapel'}, {x0:4,y0:1,x1:17,y1:10,name:'Ooze Pit'} ];
+    rooms.forEach(r=>carve(r.x0,r.y0,r.x1,r.y1));
+    carve(11,34,12,37); carve(13,22,14,25); carve(8,22,14,23); carve(16,11,17,13); carve(10,11,17,12);
+    spec={camps:[[8,22]], chests:[{room:1,big:false},{room:2,big:false},{room:3,big:true}], encounters:[[0,['direrat','direrat']],[1,['skeleton','skeleton','direrat']],[2,['zombie','skeleton','zombie']],[3,['grayooze']]]};
+  }
+  const TILE=2;
+  const scene=new T.Scene(); scene.background=new T.Color('#07050b'); scene.fog=new T.Fog('#07050b',8,46);
   scene.add(new T.HemisphereLight('#6a6aa0','#1a1008',0.7)); scene.add(new T.AmbientLight('#403850',0.5));
   const wallG=new T.BoxGeometry(TILE,3.2,TILE), floorG=new T.BoxGeometry(TILE,0.2,TILE);
   let nw=0,nf=0; grid.forEach(r=>r.forEach(v=>v?nw++:nf++));
-  const wM=TX('stone_castle','#4a4550',2.2), fM=TX('stone_flag','#2e2a30',2); if(MTon){ MT.fit(wallG,wM); MT.fit(floorG,fM); }
+  const wM=TX('stone_castle',theme.wall||'#4a4550',2.2), fM=TX('stone_flag',theme.floor||'#2e2a30',2); if(MTon){ MT.fit(wallG,wM); MT.fit(floorG,fM); }
   const walls=new T.InstancedMesh(wallG,wM,nw), floors=new T.InstancedMesh(floorG,fM,nf);
   const m4=new T.Matrix4(); let iw=0,iF=0;
   const tw=(x,y)=>[(x-Wt/2)*TILE+TILE/2,(y-Ht/2)*TILE+TILE/2];
@@ -379,17 +387,25 @@ function buildDungeon(){
     else { m4.makeTranslation(wx,-0.1,wz); floors.setMatrixAt(iF++,m4); } }
   walls.receiveShadow=floors.receiveShadow=true; scene.add(walls); scene.add(floors);
   const center=r=>{ const a=tw(r.x0,r.y0), b=tw(r.x1,r.y1); return [(a[0]+b[0])/2,(a[1]+b[1])/2]; };
-  const lights=[]; rooms.forEach((r,i)=>{ const [cx,cz]=center(r); const c=i===3?'#7dff8f':'#ff8a2a';
-    const l=new T.PointLight(c,i===3?14:9,i===3?22:16,1.5); l.position.set(cx,2.6,cz); scene.add(l); lights.push(l);
-    const br=mesh(new T.CylinderGeometry(0.3,0.2,0.8,6),M('#3a3a40'),cx+((i%2)?3:-3),0.4,cz-2,scene); mesh(new T.OctahedronGeometry(0.25),M(c,{e:c,ei:1.6}),br.position.x,1.0,br.position.z,scene); });
+  const lights=[]; const last=rooms.length-1; rooms.forEach((r,i)=>{ const [cx,cz]=center(r); const c=i===last?(theme.light||'#7dff8f'):(theme.light||'#ff8a2a');
+    const l=new T.PointLight(c,i===last?14:8,i===last?22:14,1.5); l.position.set(cx,2.6,cz); scene.add(l); lights.push(l);
+    const prop=theme.prop||'bones';
+    if(prop==='moss') mesh(new T.ConeGeometry(0.35,0.5,6),M('#3a6a32'),cx+2,0.25,cz+1,scene);
+    else if(prop==='crate') mesh(new T.BoxGeometry(0.6,0.45,0.5),M('#6a4a28'),cx-2,0.25,cz+1,scene);
+    else if(prop==='pipe') mesh(new T.CylinderGeometry(0.12,0.12,1.4,6),M('#4a5a58'),cx+1,0.15,cz-1,scene).rotation.z=Math.PI/2;
+    else if(prop==='fire') mesh(new T.ConeGeometry(0.2,0.55,6),M('#ff7a2a',{e:'#ff5a1a',ei:0.8}),cx+1,0.4,cz,scene);
+    else if(prop==='nest') mesh(new T.SphereGeometry(0.35,7,5),M('#6a5a40'),cx-1,0.2,cz+1,scene);
+    else mesh(new T.BoxGeometry(0.35,0.12,0.15),M('#d8d2c0'),cx+1,0.08,cz-1,scene);
+  });
   const torch=new T.PointLight('#ffb070',10,14,1.4); scene.add(torch);
   // exit stairs (entry) and portal (boss room)
   const [ex,ez]=center(rooms[0]); const stairs=new T.Group(); stairs.position.set(ex,0,ez+5); scene.add(stairs);
   for(let i=0;i<4;i++) mesh(new T.BoxGeometry(3,0.25,0.6),M('#5a5650'),0,0.12+i*0.25,-i*0.6+0.6,stairs);
-  const [bx,bz]=center(rooms[3]); const portal=new T.Mesh(new T.TorusGeometry(1.1,0.12,8,24),M('#7dff8f',{e:'#3aff6a',ei:1.5})); portal.position.set(bx,1.5,bz-7); scene.add(portal);
+  const [bx,bz]=center(rooms[last]); const portal=new T.Mesh(new T.TorusGeometry(1.1,0.12,8,24),M(theme.light||'#7dff8f',{e:theme.light||'#3aff6a',ei:1.5})); portal.position.set(bx,1.5,bz-5); scene.add(portal);
   const pDisc=new T.Mesh(new T.CircleGeometry(1.0,20),new T.MeshBasicMaterial({color:'#3aff6a',transparent:true,opacity:0.35,side:T.DoubleSide})); pDisc.position.copy(portal.position); scene.add(pDisc);
   const walk=(wx,wz)=>{ const x=Math.floor(wx/TILE+Wt/2), y=Math.floor(wz/TILE+Ht/2); return !!(grid[y]&&grid[y][x]===0); };
-  return {scene, grid, rooms, center, walk, torch, lights, stairs, portal, pDisc, start:[ex,ez+3], exitAt:[ex,ez+5.2], portalAt:[bx,bz-7], tw};
+  const campAt=(spec.camps||[]).map(t=>tw(t[0],t[1]));
+  return {scene, grid, rooms, center, walk, torch, lights, stairs, portal, pDisc, start:[ex,ez+3], exitAt:[ex,ez+4.2], portalAt:[bx,bz-5], tw, theme, campAt, chestPlan:spec.chests, encounters:spec.encounters};
 }
 
 /* creatures for the dungeon */
@@ -410,6 +426,22 @@ function creatureMesh(mon){
     [-0.12,0.12].forEach(x=>mesh(new T.BoxGeometry(0.1,0.85,0.1),c,x,0.43,0,g));
     if(!zomb){ const sw=mesh(new T.BoxGeometry(0.05,0.7,0.12),M('#9aa0a8'),0,-0.7,0.15,arms[1]); sw.rotation.x=0.4; }
     g.userData.arms=arms;
+  } else if(mon.shape==='folk'){
+    mesh(new T.BoxGeometry(0.46,0.55,0.28),c,0,1.05,0,g);
+    mesh(new T.SphereGeometry(0.2,8,7),c,0,1.5,0,g);
+    [-0.12,0.12].forEach(x=>mesh(new T.BoxGeometry(0.1,0.6,0.1),dark,x,0.4,0,g));
+    [-0.28,0.28].forEach(x=>mesh(new T.BoxGeometry(0.08,0.5,0.08),c,x,1.05,0,g));
+  } else if(mon.shape==='beast'||mon.shape==='wolf'||mon.shape==='lizard'){
+    mesh(new T.SphereGeometry(0.45,10,8),c,0,0.5,0,g).scale.set(1,0.8,1.6);
+    mesh(new T.SphereGeometry(0.22,8,7),c,0,0.7,0.55,g);
+    [[-0.2,0.3],[0.2,0.3],[-0.2,-0.35],[0.2,-0.35]].forEach(([x,z])=>mesh(new T.BoxGeometry(0.08,0.35,0.08),dark,x,0.2,z,g));
+  } else if(mon.shape==='vermin'||mon.shape==='beetle'){
+    mesh(new T.SphereGeometry(0.35,8,6),c,0,0.28,0,g).scale.set(1.3,0.6,1.6);
+    mesh(new T.SphereGeometry(0.16,6,5),dark,0,0.32,0.4,g);
+  } else if(mon.shape==='elemental'){
+    const body=mesh(new T.SphereGeometry(0.55,12,10),new T.MeshLambertMaterial({color:mon.color,emissive:mon.color,emissiveIntensity:0.55}),0,0.8,0,g);
+    g.userData.body=body;
+    for(let i=0;i<5;i++){ const a=i/5*Math.PI*2; mesh(new T.OctahedronGeometry(0.12),M('#ffd27a',{e:'#ff7a1a',ei:1}),Math.cos(a)*0.4,1.0,Math.sin(a)*0.4,g); }
   } else { // slime / ooze
     const body=mesh(new T.SphereGeometry(0.6,16,12),new T.MeshLambertMaterial({color:mon.color,transparent:true,opacity:0.8,emissive:mon.color,emissiveIntensity:0.2}),0,0.5,0,g);
     body.scale.set(1,0.75,1); g.userData.body=body;
