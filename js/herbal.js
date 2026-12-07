@@ -138,7 +138,9 @@ function tickHots(dt){
 }
 
 function useHealItem(it){
-  if(!it) return null; const S=X.S(); const f=it.fx||{}; const max=(X.stats?X.stats().maxHp:20);
+  if(!it) return null; const S=X.S(); const f=Object.assign({}, it.fx||{});
+  if(!f.heal&&/cure light wounds/i.test(it.name||'')&&window.SRD&&SRD.potion) f.heal=SRD.potion('clw').fx.heal;
+  const max=(X.stats?X.stats().maxHp:20);
   const idx=S.inv.indexOf(it); if(idx<0) return null; S.inv.splice(idx,1);
   // gain Heal skill when using bandages / heal items (Albion-style use)
   if(!S.craftSkills) S.craftSkills={}; S.craftSkills.heal=(S.craftSkills.heal||0)+6;

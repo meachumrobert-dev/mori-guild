@@ -70,12 +70,12 @@ function canWear(inv, it){
   const slot=slotOf(it);
   if(slot!=='ring'){
     const other=(inv||[]).find(i=>i&&i!==it&&i.equipped&&slotOf(i)===slot);
-    return {ok:!other, slot, replaces:other||null};
+    return {ok:!other, slot, replaces:other||null, choices:other?[other]:[]};
   }
   const rings=wornRings(inv).filter(i=>i!==it);
-  if(rings.length<2) return {ok:true, slot:'ring'};
+  if(rings.length<2) return {ok:true, slot:'ring', choices:[]};
   const weak=rings.slice().sort((a,b)=>(a.value||0)-(b.value||0))[0];
-  return {ok:false, slot:'ring', replaces:weak};
+  return {ok:false, slot:'ring', replaces:weak, choices:rings.slice()};
 }
 function bonusKind(it){
   const n=String(it&&it.name||'').toLowerCase();

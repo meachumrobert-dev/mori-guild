@@ -69,7 +69,11 @@ const WEAPONS=['Longsword','Short Sword','Battleaxe','Warhammer','Rapier','Morni
 const ARMORS=['Leather Armor','Studded Leather','Chain Shirt','Hide Armor','Scale Mail','Breastplate','Light Steel Shield','Heavy Wooden Shield'];
 const WEAPON_SPECIAL=['Flaming','Frost','Shock','Keen','Ghost Touch','Merciful','Defending','Mighty Cleaving'];
 const ARMOR_SPECIAL=['Light Fortification','Shadow','Silent Moves','Glamered','Slick'];
-const POTIONS=[[20,'Potion of Cure Light Wounds',50,{heal:'1d8+1'}],[35,'Potion of Bull\'s Strength',300,{buff:'atk'}],[50,'Potion of Barkskin +2',300,{buff:'ac'}],
+const ELIXIRS={
+  clw:{name:'Potion of Cure Light Wounds', value:50, fx:{heal:'1d8+1'}}
+};
+function potion(id){ const p=ELIXIRS[id]; if(!p) return null; return {name:p.name, cat:'Potion', kind:'potion', value:p.value, fx:Object.assign({}, p.fx)}; }
+const POTIONS=[[20,ELIXIRS.clw.name,ELIXIRS.clw.value,ELIXIRS.clw.fx],[35,'Potion of Bull\'s Strength',300,{buff:'atk'}],[50,'Potion of Barkskin +2',300,{buff:'ac'}],
   [65,'Potion of Cure Moderate Wounds',300,{heal:'2d8+3'}],[80,'Potion of Shield of Faith +2',50,{buff:'ac'}],[90,'Oil of Magic Weapon',50,{buff:'atk'}],[100,'Potion of Cure Serious Wounds',750,{heal:'3d8+5'}]];
 const RINGS=[[18,'Ring of Protection +1',2000,{ac:1}],[28,'Ring of Feather Falling',2200,{}],[36,'Ring of Sustenance',2500,{}],[44,'Ring of Climbing',2500,{}],[52,'Ring of Jumping',2500,{}],
   [60,'Ring of Swimming',2500,{}],[70,'Ring of Counterspells',4000,{}],[75,'Ring of Mind Shielding',8000,{}],[80,'Ring of Protection +2',8000,{ac:2}],[90,'Ring of Force Shield',8500,{ac:2}],[100,'Ring of the Ram',8600,{atk:1}]];
@@ -99,7 +103,20 @@ function rollTreasure(level){
   else { const it=ROBERT[rnd(ROBERT.length)-1]; Object.assign(out,{cat:"Robert's World", name:it[0], kind:it[1], value:500}); }
   return out;
 }
-window.SRD={dice, d20, dPct, rnd, MONSTERS, TEMPLATES, makeMonster, scaleMonster, rollTreasure, ROBERT, mix};
+function scaleToParty(mon, el, party){
+  if(!mon) return mon;
+  const gap=Math.max(0, (el|0)-Math.max(1, party|0));
+  const extra=Math.min(3, gap);
+  if(extra){
+    mon.hp=Math.max(1, (mon.max||mon.hp)+extra*3);
+    mon.max=mon.hp;
+    mon.ac=(mon.ac||10)+extra;
+    mon.atk=(mon.atk||0)+extra;
+  }
+  mon.el=el|0; mon.party=party|0;
+  return mon;
+}
+window.SRD={dice, d20, dPct, rnd, MONSTERS, TEMPLATES, makeMonster, scaleMonster, scaleToParty, potion, rollTreasure, ROBERT, mix};
 function scaleMonster(mon, depth){
   const extra=Math.max(0, (depth|0)-1);
   if(!mon||!extra) return mon;

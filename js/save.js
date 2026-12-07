@@ -9,6 +9,14 @@ const VERSION=5;
 const MIND_KEY='mori_guild3d_mind';
 const MIND=['memBook','bonds','npcMem','lore','codex','alchemy'];
 function clone(v){ return v===undefined?undefined:JSON.parse(JSON.stringify(v)); }
+function isCloak(it){ return !!(it&&/cloak|cape|mantle/i.test(String(it.name||''))); }
+function oneCloak(inv){
+  const worn=(inv||[]).filter(it=>it.equipped&&isCloak(it));
+  if(worn.length<=1) return worn.length;
+  worn.sort((a,b)=>(b.value||0)-(a.value||0)||String(b.name).localeCompare(String(a.name)));
+  worn.slice(1).forEach(it=>{ it.equipped=false; });
+  return 1;
+}
 function codexOf(c){
   if(!c) return {seen:{}};
   if(Array.isArray(c)){ const seen={}; c.forEach(id=>{ if(id) seen[id]=1; }); return {seen:seen}; }
@@ -56,6 +64,7 @@ function migrate(save, raw){
   if(!save.alchemy||typeof save.alchemy!=='object'||Array.isArray(save.alchemy)) save.alchemy={known:{}, gather:0, mix:0};
   if(!save.alchemy.known||typeof save.alchemy.known!=='object') save.alchemy.known={};
   if(!save.roads||typeof save.roads!=='object') save.roads={bridge:null};
+  oneCloak(save.inv);
   save.saveV=VERSION;
   return save;
 }

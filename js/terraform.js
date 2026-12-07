@@ -122,8 +122,10 @@ function inDirty(x,z){ const b=flDirty; return !!b&&x>=b[0]&&x<=b[2]&&z>=b[1]&&z
 function clearPatches(){ patchMesh.forEach(m=>{ tfRoot&&tfRoot.remove(m); m.geometry.dispose(); }); patchMesh=[]; }
 function buildPatches(){ clearPatches(); if(!cur||!tfRoot) return; [['meadow',KCODE.meadow],['grove',KCODE.grove]].forEach(([k,code])=>{ const M=patchM[k]; if(!M) return; const fs=cur.feats.filter(f=>f[0]===code); if(!fs.length) return;
     const pos=[], col=[], uv=[], idx=[]; const RS=5, AS=18; fs.forEach(f=>{ const base=pos.length/3, R=f[3]*(k==='grove'?0.9:1.05);
+      const hc=SW.heightAt(f[1],f[2]);
       for(let r=0;r<=RS;r++) for(let a=0;a<AS;a++){ const t=r/RS, an=a/AS*Math.PI*2, wob=1+0.12*Math.sin(an*3+f[1]); const x=f[1]+Math.cos(an)*R*t*(r===0?0:wob), z=f[2]+Math.sin(an)*R*t*(r===0?0:wob);
-        pos.push(x,SW.heightAt(x,z)+0.06,z); uv.push(x/3,z/3); const al=t<0.7?1:1-(t-0.7)/0.3; col.push(1,1,1,al); }
+        const lift=Math.max(-0.55, Math.min(0.55, SW.heightAt(x,z)-hc));
+        pos.push(x,hc+lift+0.03,z); uv.push(x/3,z/3); const al=t<0.7?1:1-(t-0.7)/0.3; col.push(1,1,1,al); }
       for(let r=0;r<RS;r++) for(let a=0;a<AS;a++){ const a1=(a+1)%AS, i00=base+r*AS+a, i01=base+r*AS+a1, i10=base+(r+1)*AS+a, i11=base+(r+1)*AS+a1; idx.push(i00,i10,i11, i00,i11,i01); } });
     const g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2)); g.setAttribute('color',new T.Float32BufferAttribute(col,4)); g.setIndex(idx); g.computeVertexNormals();
     if(!M.userData.patch){ M.userData.patch=true; M.vertexColors=true; M.transparent=true; M.depthWrite=false; M.polygonOffset=true; M.polygonOffsetFactor=-2; M.polygonOffsetUnits=-2; M.needsUpdate=true; } // own cache key, only used here
