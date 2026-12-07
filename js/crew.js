@@ -50,8 +50,8 @@ function walk(mate, tx, tz, dt, blockers, speed){
 }
 function pace(base, behind){
   const d=behind||0;
-  if(d>8) return Math.max(base, 5.8);
-  if(d>4) return Math.max(base, 5.3);
+  if(d>6) return Math.max(base, 8.2);
+  if(d>4) return Math.max(base, 6.4);
   return base;
 }
 function route(canWalk, x, z, tx, tz){
@@ -91,7 +91,7 @@ function shouldRegroup(dist, stuck){
 }
 function followSlot(player, i){
   const p=player||{x:0,z:0};
-  const off=[[-1.5,1.7],[0.1,2.3],[1.5,1.7]][i%3];
+  const off=[[-1.1,1.05],[0.05,1.3],[1.1,1.05]][i%3];
   return {x:p.x+off[0], z:p.z+off[1]};
 }
 function inAggro(foe, mate, player, stance){

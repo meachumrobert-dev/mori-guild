@@ -117,7 +117,7 @@ if(window.SEEDWORLD&&SEEDWORLD.setSeeds) SEEDWORLD.setSeeds(S.roadSeed, S.bridge
 SW.setFrame(curRegion(), atGuild());
 W.fence(scene,colliders);
 let guildRoads=W.roads?W.roads(scene, null, {roadSeed:S.roadSeed, bridgeSeed:S.bridgeSeed}):null;
-function relaidTown(){ if(!W.roads) return; const old=scene.children.filter(o=>o.name==='townRoads'); old.forEach(o=>scene.remove(o)); if(window.SEEDWORLD&&SEEDWORLD.setSeeds) SEEDWORLD.setSeeds(S.roadSeed, S.bridgeSeed); guildRoads=W.roads(scene, null, {roadSeed:S.roadSeed, bridgeSeed:S.bridgeSeed}); }
+function relaidTown(){ if(!W.roads) return; scene.children.filter(o=>o.name==='townRoads').forEach(o=>{ o.traverse(q=>{ if(q.geometry&&q.geometry.dispose) q.geometry.dispose(); }); scene.remove(o); }); if(window.SEEDWORLD&&SEEDWORLD.setSeeds) SEEDWORLD.setSeeds(S.roadSeed, S.bridgeSeed); guildRoads=W.roads(scene, null, {roadSeed:S.roadSeed, bridgeSeed:S.bridgeSeed}); }
 if(W.expandTown) W.expandTown(scene);
 const hall=W.guildHall(scene); colliders.boxes.push({x:0,z:-12,hw:5.6,hd:3.3,yaw:0,name:'hall'});
 const doll=W.moriDoll(scene); colliders.circles.push({x:W.STATIONS.doll.x,z:W.STATIONS.doll.z,r:1.6});
@@ -202,24 +202,52 @@ for(let i=0;i<24;i++) spawnWeed();
 const built=[]; // {type, plot, g, t, dur, done}
 function rankInfo(){ const p=Math.min(100,S.builds*10); const r=p<15?['Crooked Walls','Crooked walls, you learn...']:p<50?['Straight Walls','Walls straighten. Tape is warm.']:p<85?['Singing Foundations','Foundations sing. Roofs appear.']:['Master Builder','Master builder. Guild remembers.']; return {p, name:r[0], line:r[1], speed:1+p/100}; }
 function nextPlot(type){ const used=new Set(built.map(b=>b.plot)); for(let i=0;i<PLOTS.length;i++){ if(used.has(i)) continue; return i; } return -1; }
+function sealBuild(P, g, type){
+  const spec=g.userData.spec;
+  const walk=spec&&window.ASSEMBLE&&(type==='house'||type==='tower'||type==='roundhut'||type==='greathall');
+  if(!walk){ const row={x:P.x,z:P.z,r:W.STRUCTS[type].r}; colliders.circles.push(row); return {circles:[row], segs:[]}; }
+  const yaw=g.rotation.y||0, c=Math.cos(yaw), s=Math.sin(yaw);
+  const segs=[];
+  ASSEMBLE.walls(spec).forEach(seg=>{
+    const wx=(lx,lz)=>P.x+lx*c+lz*s, wz=(lx,lz)=>P.z-lx*s+lz*c;
+    const row=[wx(seg[0],seg[1]), wz(seg[0],seg[1]), wx(seg[2],seg[3]), wz(seg[2],seg[3])];
+    colliders.segs.push(row); segs.push(row);
+  });
+  return {circles:[], segs:segs};
+}
 function placeStructure(type, plot, seed, instant, crooked){
   const P=PLOTS[plot]; const g=W.buildStructure(type, seed); const y=W.height(P.x,P.z);
   g.position.set(P.x,y,P.z); g.rotation.y=Math.atan2(-P.x,-P.z); if(crooked){ g.rotation.z=(seed%2?1:-1)*0.05; g.rotation.x=0.03; }
-  scene.add(g); const b={type, plot, g, seed, crooked, done:!!instant, t:0}; built.push(b);
+  scene.add(g); const b={type, plot, g, seed, crooked, done:!!instant, t:0, segs:[], circles:[]}; built.push(b);
   if(!instant){ g.position.y=y-(g.userData.h||3); g.visible=true; }
-  else colliders.circles.push({x:P.x,z:P.z,r:W.STRUCTS[type].r});
+  else { const hit=sealBuild(P, g, type); b.segs=hit.segs; b.circles=hit.circles; }
   return b;
+}
+function removeLastBuild(){
+  if(!S.structs.length){ log('Mori: nothing of mine is standing.'); return; }
+  const rec=S.structs.pop(); const i=built.findIndex(b=>b.plot===rec.plot&&b.type===rec.type); const b=i>=0?built.splice(i,1)[0]:null;
+  if(b&&b.g){ scene.remove(b.g); b.g.traverse(o=>{ if(o.geometry&&o.geometry.dispose) o.geometry.dispose(); }); }
+  if(b&&b.segs) colliders.segs=colliders.segs.filter(s=>b.segs.indexOf(s)<0);
+  if(b&&b.circles) colliders.circles=colliders.circles.filter(c=>b.circles.indexOf(c)<0);
+  if(!S.removed) S.removed=[]; S.removed.push(rec);
+  log('Mori took down the '+(W.STRUCTS[rec.type]?W.STRUCTS[rec.type].label:rec.type)+'. Say "put it back" to undo.'); save();
+}
+function restoreBuild(){
+  const rec=S.removed&&S.removed.pop(); if(!rec||!PLOTS[rec.plot]){ log('Mori: there is nothing to put back.'); return; }
+  if(built.some(b=>b.plot===rec.plot)){ log('Mori: that plot is already taken.'); S.removed.push(rec); return; }
+  S.structs.push(rec); placeStructure(rec.type, rec.plot, rec.seed, true, rec.crooked); log('Mori put the '+(W.STRUCTS[rec.type]?W.STRUCTS[rec.type].label:rec.type)+' back.'); save();
 }
 S.structs.forEach(s=>{ if(PLOTS[s.plot]) placeStructure(s.type,s.plot,s.seed,true,s.crooked); });
 
 /* ---------- inventory helpers ---------- */
 function rangedWeapon(it){ return !!(it&&window.GEAR&&GEAR.weaponOf(it.name).ranged); }
 function shieldSpell(it){ const spells=it&&it.spells||[]; return /glimmercloak/i.test(it&&it.name||'')||spells.some(n=>/^shield$/i.test(n)); }
-function addItem(it){ if(window.EFFECTS) EFFECTS.price(it); it.id='i'+(S.nid++); S.inv.push(it);
+function addItem(it){ if(window.EFFECTS) EFFECTS.price(it); if(window.SRD&&SRD.potion&&/cure light wounds/i.test(it.name||'')){ const p=SRD.potion('clw'); it.name=p.name; it.value=p.value; it.fx=Object.assign({}, p.fx); it.kind='potion'; }
+  it.id='i'+(S.nid++); S.inv.push(it);
   if(it.kind==='weapon'){ if(!rangedWeapon(it)){ const cur=S.inv.find(x=>x.equipped&&x.kind==='weapon'&&x!==it&&!rangedWeapon(x)); if(!cur||itemScore(it)>itemScore(cur)){ if(cur) cur.equipped=false; it.equipped=true; } } }
   else if(it.kind==='armor'||it.kind==='shield'){ const cur=S.inv.find(x=>x.equipped&&x.kind===it.kind&&x!==it); if(!cur||itemScore(it)>itemScore(cur)){ if(cur) cur.equipped=false; it.equipped=true; } }
-  else if(it.kind==='ring'){ const rings=S.inv.filter(x=>x!==it&&x.equipped&&x.kind==='ring'); if(rings.length<2) it.equipped=true; else { rings.sort((a,b)=>(a.value||0)-(b.value||0)); rings[0].equipped=false; it.equipped=true; } }
-  else if(it.kind==='wondrous'||it.kind==='charm'){ const slot=window.GEAR?GEAR.slotOf(it):it.kind; const cur=S.inv.find(x=>x!==it&&x.equipped&&(window.GEAR?GEAR.slotOf(x):x.kind)===slot); if(!cur) it.equipped=true; }
+  else if(it.kind==='ring'){ const rings=S.inv.filter(x=>x!==it&&x.equipped&&x.kind==='ring'); if(rings.length<2) it.equipped=true; else log(it.name+' is in the bag. Equip it to choose which ring it replaces.'); }
+  else if(it.kind==='wondrous'||it.kind==='charm'){ const slot=window.GEAR?GEAR.slotOf(it):it.kind; const cur=S.inv.find(x=>x!==it&&x.equipped&&(window.GEAR?GEAR.slotOf(x):x.kind)===slot); if(!cur) it.equipped=true; else log(it.name+' is in the bag. Equip it to choose which worn item it replaces.'); }
   return it; }
 /* SRD armor: base armor bonus and max Dex by type; shields by type. Masterwork adds no AC (it lowers the check penalty). */
 const ARMOR_SRD=[[/padded/i,'Padded',1,8],[/studded/i,'Studded Leather',3,5],[/leather/i,'Leather',2,6],[/chain ?shirt/i,'Chain Shirt',4,4],[/hide/i,'Hide',3,4],[/scale/i,'Scale Mail',4,3],[/chain ?mail/i,'Chainmail',5,2],[/breastplate/i,'Breastplate',5,3],[/splint/i,'Splint Mail',6,0],[/banded/i,'Banded Mail',6,1],[/half-?plate/i,'Half-Plate',7,0],[/full ?plate/i,'Full Plate',8,1]];
@@ -239,7 +267,7 @@ function stats(){ let ac=10, atk=3, dmg=1, speed=0, arm=0, md=99, shd=0, defl=0,
 const potions=()=>S.inv.filter(i=>i.kind==='potion');
 
 /* ---------- UI helpers ---------- */
-let logT=0; const heldLogs=[]; function log(msg){ const text=String(msg||''); const moriWork=/^Mori\b/.test(text); const home=typeof atGuild==='function'&&atGuild(); if(moriWork&&(mode!=='world'||!home)){ heldLogs.push(text); return; } const l=$('log'); if(!l) return; l.textContent=text; l.style.opacity=1; logT=5; }
+let logT=0; const heldLogs=[]; function log(msg){ const text=String(msg||''); const farm=/mori/i.test(text)&&/weed|farm|meadow|grove|field|plant/.test(text); const moriWork=/^Mori\b/.test(text)||farm; const home=typeof atGuild==='function'&&atGuild(); if(moriWork&&(mode!=='world'||!home)){ heldLogs.push(text); return; } const l=$('log'); if(!l) return; l.textContent=text; l.style.opacity=1; logT=5; }
 function flushMori(){ if(!heldLogs.length) return; const line=heldLogs.shift(); const l=$('log'); if(l){ l.textContent=line; l.style.opacity=1; logT=5; } }
 let rollT=0; function showRoll(die, text, cls){ const r=$('roll'); $('rollDie').textContent=die; $('rollText').innerHTML=text; r.className='show '+(cls||''); r.dataset.where=mode; rollT=2.2; }
 function dismissRoll(){ rollT=0; const r=$('roll'); if(r){ r.className=''; r.dataset.where=''; } }
@@ -248,7 +276,8 @@ const reagName=k=>k.startsWith('r:')?(GATHERING.R[k.slice(2)]||{name:k}).name:k.
 const fmt=o=>Object.entries(o).map(([k,v])=>v+' '+reagName(k)).join(', ');
 
 /* ---------- Mori's jobs ---------- */
-const BREWS={ clw:{label:'Potion of Cure Light Wounds', need:{herbs:2}, item:{name:'Potion of Cure Light Wounds', cat:'Potion', kind:'potion', fx:{heal:'1d8+1'}}},
+const CLW=window.SRD&&SRD.potion?SRD.potion('clw'):{name:'Potion of Cure Light Wounds', cat:'Potion', kind:'potion', value:50, fx:{heal:'1d8+1'}};
+const BREWS={ clw:{label:CLW.name, need:{herbs:2}, item:CLW},
   weedwake:{label:'Weedwake Draught', need:{herbs:1, life:3}, item:{name:'Weedwake Draught', cat:"Robert's World", kind:'potion', fx:{buff:'weedwake'}}},
   tokenbloom:{label:'Tokenbloom Elixir', need:{herbs:2, ore:1}, item:{name:'Tokenbloom Elixir', cat:"Robert's World", kind:'potion', fx:{buff:'tokenbloom'}}},
   // v3.4 reagent recipes (required components) — SRD prices
@@ -291,6 +320,9 @@ function refreshFrame(){ SW.setFrame(curRegion(), atGuild()); SW.update(player.p
 function needOf(j){ return j.kind==='brew'?BREWS[j.what].need:j.kind==='forge'?FORGES[j.what].need:j.kind==='build'?W.STRUCTS[j.what].cost:{}; }
 function queueJob(kind, what, front){ if(kind==='seed'&&(jobs.some(j=>j.kind==='seed'&&+j.what===+what)||(curJob&&curJob.kind==='seed'&&+curJob.what===+what))){ log('Mori already has that region in her seed queue.'); return null; } const j={kind, what, id:S.nid++}; if(front) jobs.unshift(j); else jobs.push(j); renderJobs(); return j; }
 function haveOf(k){ if(k==='iron'){ const r=S.reag||{}; return (r.iron_ore||0)+(r.bog_iron_ore||0); } if(k.startsWith('r:')||k.startsWith('f:')) return GATHERING.count(k); return (S[k]||0)+(k==='herbs'||k==='ore'||k==='timber'?GATHERING.stand(k):0); } // v3.4: reagents stand in for the old generic counters
+function brewBill(need){ const parts=[]; for(const k in need||{}){ if(k==='herbs'){ let left=need[k]|0; const loose=Math.min(S.herbs|0, left); if(loose){ parts.push(loose+' herbs'); left-=loose; }
+    if(left&&window.GATHERING&&S.reag){ Object.keys(S.reag).filter(id=>GATHERING.R[id]&&GATHERING.R[id].fam==='herb'&&S.reag[id]>0).sort().forEach(id=>{ if(!left) return; const use=Math.min(S.reag[id]|0, left); if(use){ parts.push(use+' '+GATHERING.R[id].name); left-=use; } }); }
+    if(left) parts.push(left+' herbs'); } else parts.push((need[k])+' '+reagName(k)); } return parts.join(', ')||'nothing'; }
 function missing(need){ const m={}; for(const k in need){ const have=haveOf(k); if(have<need[k]) m[k]=need[k]-have; } return m; }
 function spend(need){ for(const k in need){ let n=need[k]; if(k==='iron'||k.startsWith('r:')||k.startsWith('f:')){ GATHERING.spendKey(k,n); continue; } const a=Math.min(S[k]||0,n); S[k]=(S[k]||0)-a; n-=a; if(n>0) GATHERING.spendKey(k,n); } GATHERING.clean(); }
 const YIELD=()=>2+(S.buffs.weedwake>0?1:0);
@@ -312,7 +344,7 @@ function startJob(j){
   curJob=j; j.phase='walk'; j.t=0;
   if(j.kind==='gather'){ if(j.what==='weeds'){ const w=nearestWeed(mori.pos); if(!w){ spawnWeed(); j.target=nearestWeed(mori.pos); } else j.target=w; j.dur=1.4; routeTo(j.target.x+0.6,j.target.z); }
     else { const n=nearestNode(j.what, mori.pos); if(!n){ log('Mori: "Nothing ready to '+GATHER[j.what].label.toLowerCase()+'. Waiting for regrowth…"'); j.phase='wait'; j.t=0; return; } j.target=n; n.ready=false; n.claimed=true; j.dur=j.what==='ore'&&S.outpost.goldPick?2:3.5; routeTo(n.x+1.2,n.z+0.6); } }
-  else if(j.kind==='brew'){ const ok=prepJob(j); if(ok===false){ curJob=null; return; } if(ok===null){ curJob=null; return; } routeTo(W.STATIONS.alchemy.x+1.9,W.STATIONS.alchemy.z+1.3); j.dur=5; }
+  else if(j.kind==='brew'){ const ok=prepJob(j); if(ok===false){ curJob=null; return; } if(ok===null){ curJob=null; return; } const br=BREWS[j.what]; log('Mori: "'+br.label+' will use '+brewBill(br.need)+(br.opt?' — optional '+brewBill(br.opt):'')+'."'); routeTo(W.STATIONS.alchemy.x+1.9,W.STATIONS.alchemy.z+1.3); j.dur=5; }
   else if(j.kind==='forge'){ const ok=prepJob(j); if(!ok){ curJob=null; return; } routeTo(W.STATIONS.forge.x-1.5,W.STATIONS.forge.z-1.8); j.dur=6; }
   else if(j.kind==='build'){ const ok=prepJob(j); if(!ok){ curJob=null; return; } const plot=nextPlot(j.what); if(plot<0){ log('Mori: "No room left to build! The town is full."'); curJob=null; return; }
     spend(needOf(j));  // spend materials up front
@@ -336,10 +368,10 @@ function finishJob(j){
     spend(r.need); let n=r.batch||1; if(r.opt&&!Object.keys(missing(r.opt)).length){ spend(r.opt); n+=r.optN||1; }
     for(let q=0;q<n;q++){ const it=addItem(Object.assign({},r.item,{fx:Object.assign({},r.item.fx)})); if(window.STATIONS&&(it.kind==='weapon'||it.kind==='armor')) STATIONS.stampDurability(it, STATIONS.forgeTier().id); }
     if(window.STATIONS) STATIONS.gain('alchemy',10+(r.pot==='green'?8:0));
-    QUESTS.event('brew',j.what); log('Mori brewed '+(n>1?n+'× ':'a ')+r.label+' at the '+(window.STATIONS?STATIONS.potTier().label:'alchemy table')+' ✨'+(n>1?' (batch)':'')); }
+    QUESTS.event('brew',j.what); log('Mori brewed '+(n>1?n+'× ':'a ')+r.label+' at the '+(window.STATIONS?STATIONS.potTier().label:'alchemy table')+' ✨'+(n>1?' (batch)':'')+(r.item.fx&&r.item.fx.heal?' It heals '+r.item.fx.heal+'.':'')+' Used '+brewBill(r.need)+'.'); }
   else if(j.kind==='cleanse'){ QUESTS.event('purge',3); const rep=CLAN.rep(j.side==='clan'?'clan':'kin',4); CLAN.rep('haven',1); log('✦ Mori: the '+(j.side==='clan'?'Clan raid':'Moonfang Kin')+' pushed the Coilblight back. Havenwall is '+CLAN.pct()+'% blighted.'); setTimeout(()=>addChat('mo',CLAN.pct()?'we cleansed some! the blight is '+CLAN.pct()+'% now. more?':'havenwall is clean! the wolves are howling.'),50); }
   else if(j.kind==='forge'){ const r=FORGES[j.what]; spend(r.need); const it=addItem(JSON.parse(JSON.stringify(r.item))); if(window.STATIONS){ STATIONS.stampDurability(it, STATIONS.forgeTier().id); STATIONS.gain('smithing',12); } QUESTS.event('forge',j.what); log('Grizzik: "'+GOB_LINES[Math.floor(Math.random()*GOB_LINES.length)]+'" — '+r.label+' added to your bag.'); }
-  else if(j.kind==='build'){ const b=j.b; b.done=true; b.g.position.y=W.height(b.g.position.x,b.g.position.z); colliders.circles.push({x:PLOTS[b.plot].x,z:PLOTS[b.plot].z,r:W.STRUCTS[b.type].r});
+  else if(j.kind==='build'){ const b=j.b; b.done=true; b.g.position.y=W.height(b.g.position.x,b.g.position.z); const hit=sealBuild(PLOTS[b.plot], b.g, b.type); b.segs=hit.segs; b.circles=hit.circles;
     S.structs.push({type:b.type, plot:b.plot, seed:b.seed, crooked:b.crooked}); S.builds++; const ri=rankInfo(); log('Mori built a '+W.STRUCTS[b.type].label+'! Builder rank: '+ri.name+' — '+ri.line); ENG.talk&&setTimeout(()=>addChat('mo','i built a '+W.STRUCTS[b.type].label.toLowerCase()+'! the town is bigger now.'),50); }
   else if(j.kind==='seed'){ const id=+j.what; const before=stageOf(id); advanceRegion(id); const st=stageOf(id); if(st>before&&window.TREASURY) TREASURY.mintStage(st, PL.regionInfo(id).name); }
   else if(j.kind==='tf'){ const k=String(j.what).split('|')[0]; S.tfDone=(S.tfDone||0)+1; const nm=PL.regionInfo(j.plan?j.plan.region:curRegion()).name; log('✨ Mori finished: '+TF.KINDS[k].label+' in '+nm+'. The change is saved with this region.'); setTimeout(()=>addChat('mo',TF_DONE[k]||'done! the land is different now.'),50); }
@@ -517,7 +549,8 @@ function benchUI(){
   h+='<div class="row"><button class="pri" id="bpStrider">★ Preset: Robert\'s Strider Armor</button><button id="bpClear">Clear</button></div>';
   h+='<div class="row"><label>Name <input id="bName" value="'+(benchCfg.name||'').replace(/"/g,'&quot;')+'" style="width:190px"></label></div>';
   h+='<div class="row"><label>Crafter <select id="bCrafter">'+Object.keys(C.CRAFTERS).map(k=>'<option value="'+k+'" '+(k===(benchCfg.crafter||'mori')?'selected':'')+'>'+crafterName(k)+' · CL '+crafterCL(k)+'</option>').join('')+'</select></label></div>';
-  h+='<div class="row"><label>Base <select id="bBase">'+benchOrder(ccl).map(k=>{ const b=C.BASES[k], f=C.FEATS[b.feat], lk=baseLock(k,ccl); return '<option value="'+k+'" '+(k===benchCfg.base?'selected':'')+'>'+(lk?'🔒 ':'')+b.name+(b.price?' ('+b.price+' gp)':'')+(lk?' — '+lk:(f?' · '+f.name+' CL'+f.cl:''))+'</option>'; }).join('')+'</select></label>'+(C.BASES[benchCfg.base].use?'<span class="small">'+C.USES[p.use].name+'</span>':'<label>Use <select id="bUse">'+Object.keys(C.USES).filter(k=>!C.USES[k].fixed).map(k=>'<option value="'+k+'" '+(k===p.use?'selected':'')+'>'+C.USES[k].name+'</option>').join('')+'</select></label>')+(p.use==='charges'?'<label>Charges/day <select id="bCh">'+[1,2,3,4,5].map(n=>'<option '+(n==benchCfg.charges?'selected':'')+'>'+n+'</option>').join('')+'</select></label>':'')+'</div>';
+  const baseNow=C.BASES[benchCfg.base]; const hideUse=!!(baseNow.use||baseNow.kind==='armor'||baseNow.kind==='weapon');
+  h+='<div class="row"><label>Base <select id="bBase">'+benchOrder(ccl).map(k=>{ const b=C.BASES[k], f=C.FEATS[b.feat], lk=baseLock(k,ccl); return '<option value="'+k+'" '+(k===benchCfg.base?'selected':'')+'>'+(lk?'🔒 ':'')+b.name+(b.price?' ('+b.price+' gp)':'')+(lk?' — '+lk:(f?' · '+f.name+' CL'+f.cl:''))+'</option>'; }).join('')+'</select></label>'+(hideUse?(baseNow.use?'<span class="small">'+C.USES[p.use].name+'</span>':''):'<label>Use <select id="bUse">'+Object.keys(C.USES).filter(k=>!C.USES[k].fixed).map(k=>'<option value="'+k+'" '+(k===p.use?'selected':'')+'>'+C.USES[k].name+'</option>').join('')+'</select></label>')+(p.use==='charges'&&!hideUse?'<label>Charges/day <select id="bCh">'+[1,2,3,4,5].map(n=>'<option '+(n==benchCfg.charges?'selected':'')+'>'+n+'</option>').join('')+'</select></label>':'')+'</div>';
   if(p.base.kind==='armor'||p.base.kind==='weapon') h+='<div class="row"><label>Enhancement bonus <select id="bEnh">'+Array.from({length:p.enhMax+1},(_,n)=>'<option value="'+n+'" '+(n==Math.min(benchCfg.enh||0,p.enhMax)?'selected':'')+'>+'+n+'</option>').join('')+'</select></label><span class="small">max +'+p.enhMax+(HR.maxEnh5?' (house rule)':' (house rule off)')+'</span></div>';
   h+='<div class="sec">SRD spells</div><div class="row">'+Object.keys(C.SPELLS).map(k=>{ const s=C.SPELLS[k], on=benchCfg.spells.includes(k); return '<button type="button" class="chip'+(on?' on':'')+'" data-sp="'+k+'">'+s.name+' <span class="small">'+s.lvl+'</span></button>'; }).join('')+'</div>';
   h+='<div class="sec">Metamagic on the item\'s spells</div>'+(metaOff?'<div class="lock">DM ruling is off: no metamagic on '+C.USES[p.use].name.toLowerCase()+' items.</div>':'')+'<div class="row">'+Object.keys(C.METAMAGIC).map(k=>'<label class="chip"><input type="checkbox" data-mm="'+k+'" '+(benchCfg.meta.includes(k)?'checked':'')+' '+(metaOff?'disabled':'')+'> '+C.METAMAGIC[k].name+' <span class="small">+'+C.METAMAGIC[k].up+'</span></label>').join('')+'</div>';
@@ -559,9 +592,10 @@ function craftItem(cfg){ cfg=JSON.parse(JSON.stringify(cfg||benchCfg)); const p=
   if(S.gold<p.guildGold){ log('Need '+p.guildGold+' gold to craft that. Loot the Undercroft!'); return null; }
   S.gold-=p.guildGold; S.xpSpent=(S.xpSpent||0)+p.xp;
   const item={name:cfg.name||p.base.name, cat:'Crafted', kind:p.base.kind, bonus:p.enh||0, armorType:p.base.armorType, mw:!!p.base.mw||undefined, value:p.total, crafted:true,
-    spells:p.lines.map(l=>l.name), meta:(p.metaBlocked?[]:(cfg.meta||[])).map(m=>CRAFT.METAMAGIC[m].name), use:CRAFT.USES[p.use].name, fx:Object.assign({},p.fx), crafter:crafterName(cfg.crafter||'mori'),
+    spells:p.lines.map(l=>l.name), meta:(p.metaBlocked?[]:(cfg.meta||[])).map(m=>CRAFT.METAMAGIC[m].name), use:(p.base.kind==='armor'||p.base.kind==='weapon')?'':CRAFT.USES[p.use].name, fx:Object.assign({},p.fx), crafter:crafterName(cfg.crafter||'mori'),
     charges:p.use==='charges'?(cfg.charges||1):undefined, chargesLeft:p.use==='charges'?(cfg.charges||1):undefined,
     craftNote:(p.ritual?'Quickened Ritual (instant)':p.time.label+' at the bench')+' · '+p.craftGp.toLocaleString()+' gp + '+p.xp.toLocaleString()+' XP'};
+  if(item.kind==='potion'&&/cure light/i.test((item.name||'')+' '+(item.spells||[]).join(' '))){ const pot=SRD.potion('clw'); item.name=pot.name; item.value=pot.value; item.fx=Object.assign({}, pot.fx); item.cat='Potion'; item.use=''; }
   if(!p.time.instant){ S.crafting=[{name:item.name, item, remain:p.time.days*CRAFT_DAY_SEC, total:p.time.days*CRAFT_DAY_SEC}];
     log((p.ritual?'Ritual begun: ':'Crafting begun: ')+item.name+'. '+p.time.label+' of crafting (about '+fmtSec(p.time.days*CRAFT_DAY_SEC)+' at guild pace).'); save(); if($('modal').classList.contains('open')) benchUI(); return {pending:true, name:item.name, remain:S.crafting[0].remain}; }
   return finishCraft(item); }
@@ -574,6 +608,14 @@ function useShieldCharge(it){ if(!it) return; if(!it.equipped){ log('Wear '+it.n
   const left=it.chargesLeft!=null?it.chargesLeft:(it.charges||0); if(left<=0){ log(it.name+' has no Shield charges left today.'); return; }
   it.chargesLeft=left-1; if(!S.buffs) S.buffs={}; S.buffs.shield=Math.max(S.buffs.shield||0, 60);
   log(it.name+' — Shield. +2 shield bonus for one minute. It does not stack with a shield you already carry. '+it.chargesLeft+' charge'+(it.chargesLeft===1?'':'s')+' left today.'); save(); renderBag(); }
+function askSwap(it, worn){
+  const h='<h3>Swap for</h3><p>'+it.name+' needs a slot that is full. Choose which worn item it replaces, or leave it in the bag.</p><div class="row">'+worn.map((w,i)=>'<button data-swap="'+i+'">Swap for '+(w.name||'item')+'</button>').join('')+'<button id="swapKeep">Keep in the bag</button></div>';
+  modal(h, card=>{
+    const done=()=>{ closeModal(); syncAura(); renderBag(); save(); };
+    card.querySelectorAll('[data-swap]').forEach(b=>b.onclick=()=>{ const w=worn[+b.dataset.swap]; if(w) w.equipped=false; it.equipped=true; log(it.name+' replaces '+(w&&w.name||'the worn item')+'. The other one is in the bag.'); done(); });
+    const k=card.querySelector('#swapKeep'); if(k) k.onclick=()=>{ it.equipped=false; log(it.name+' stays in the bag.'); done(); };
+  });
+}
 function renderBag(){ const b=$('bagBody'); const st=stats(); const ch=charById(CH.sel);
   let h='<div class="small">AC '+st.ac+' <span title="SRD: '+st.acNote+'">('+st.acNote+')</span> · Attack +'+st.atk+' · Damage '+(st.die||'1d8')+'+'+st.dmg+' · Speed +'+Math.round(st.speed*100)+'%'+(S.follower?' · <i>loyal follower of Delroth</i>':'')+'</div>';
   h+='<div class="sec">Items ('+S.inv.length+')</div>';
@@ -597,9 +639,9 @@ function renderBag(){ const b=$('bagBody'); const st=stats(); const ch=charById(
   b.querySelectorAll('[data-rsell]').forEach(x=>x.onclick=()=>{ const id=x.dataset.rsell, nm=GATHERING.R[id].name, n=S.reag[id]; const g=GATHERING.sell(id); log('Sold '+n+'× '+nm+' for '+g+' gold.'); noteCivic('trade', id); save(); renderBag(); });
   b.querySelectorAll('[data-eq]').forEach(x=>x.onclick=()=>{ const it=S.inv.find(i=>i.id===x.dataset.eq); if(!it) return; const was=it.equipped;
     if(!was){
-      if(it.kind==='ring'){ const worn=S.inv.filter(o=>o!==it&&o.equipped&&o.kind==='ring'); if(worn.length>=2){ worn.sort((a,b)=>(a.value||0)-(b.value||0)); worn[0].equipped=false; } }
-      else if(it.kind==='weapon'){ const bow=rangedWeapon(it); S.inv.forEach(o=>{ if(o!==it&&o.kind==='weapon'&&rangedWeapon(o)===bow) o.equipped=false; }); }
-      else { const slot=window.GEAR?GEAR.slotOf(it):it.kind; S.inv.forEach(o=>{ if(o!==it&&o.equipped&&(window.GEAR?GEAR.slotOf(o):o.kind)===slot) o.equipped=false; }); }
+      const fit=window.GEAR?GEAR.canWear(S.inv, it):{ok:true, choices:[]};
+      if(!fit.ok&&fit.choices&&fit.choices.length){ askSwap(it, fit.choices); return; }
+      if(it.kind==='weapon'){ const bow=rangedWeapon(it); S.inv.forEach(o=>{ if(o!==it&&o.kind==='weapon'&&rangedWeapon(o)===bow) o.equipped=false; }); }
     }
     it.equipped=!was; syncAura(); renderBag(); save(); });
   b.querySelectorAll('[data-shield]').forEach(x=>x.onclick=()=>useShieldCharge(S.inv.find(i=>i.id===x.dataset.shield)));
@@ -716,7 +758,9 @@ function sendChat(raw){ let v=(raw!=null?String(raw):$('chatIn').value).trim(); 
   if(!asking&&/\b(curved path|arc path|curved street)\b/.test(s)){ const arc=layInFront({kind:'path', r:6, n:7, dist:7, sweep:Math.PI*0.85, shape:'arc'}); addChat('mo', arc?'a curved path, in front of you.':'i cannot lay that path from here.'); return; }
   for(const k in W.STRUCTS){ if(!asking&&s.includes('build')&&(s.includes(k)||s.includes(W.STRUCTS[k].label.toLowerCase()))){ queueJob('build',k); addChat('mo','ok i build a '+W.STRUCTS[k].label.toLowerCase()+'! added to my jobs.'); return; } }
   for(const k of ['timber','ore','herbs','weeds']) if(!asking&&s.includes(k)&&/(get|gather|mine|pick|pull|chop)/.test(s)){ queueJob('gather',k); addChat('mo','going to get '+k+'!'); return; }
-  for(const k in BREWS) if(!asking&&(s.includes(k)||(k==='clw'&&/heal/.test(s)))){ queueJob('brew',k); addChat('mo','brewing '+BREWS[k].label.toLowerCase()+'.'); return; }
+  if(!asking&&/\b(remove|delete|take down)\b/.test(s)&&/\b(house|hut|tower|hall|build|last|it)\b/.test(s)){ removeLastBuild(); addChat('mo','taken down. say "put it back" if you want it again.'); return; }
+  if(!asking&&/\b(put it back|undo)\b/.test(s)){ restoreBuild(); addChat('mo','put back, if the plot was free.'); return; }
+  for(const k in BREWS) if(!asking&&(s.includes(k)||(k==='clw'&&/heal/.test(s)))){ const br=BREWS[k]; queueJob('brew',k); addChat('mo','brewing '+br.label.toLowerCase()+'. that uses '+brewBill(br.need)+(br.opt?'. marigold is optional: '+brewBill(br.opt):'')+'.'); return; }
   if(!asking&&/\b(forge|smelt)\b/.test(s)&&window.GEAR){ if(/\bbronze\b/.test(s)){ const r=GEAR.smelt(S.reag||(S.reag={}), 'bronze'); addChat('mo', r.ok?'bronze bar is in the bag. copper and tin, done.':r.why); return; } if(/\bbrass\b/.test(s)){ const r=GEAR.smelt(S.reag||(S.reag={}), 'brass'); addChat('mo', r.ok?'brass bar is in the bag.':'need copper bars and a zinc bar.'); return; } }
   for(const k in FORGES) if(!asking&&/\b(forge|make|craft)\b/.test(s)&&new RegExp('\\b'+k+'\\b').test(s)){ queueJob('forge',k); addChat('mo','grizzik! we forge a '+FORGES[k].label.toLowerCase()+'.'); return; }
   if(/\bseed|program/.test(s)){ const id=seedCandidate(); if(id<0){ addChat('mo','nothing to seed right now. the edge is all done!'); return; } queueJob('seed',id); addChat('mo','ok! i seed '+jobLabel({kind:'seed',what:id}).replace(/^\S+ Seed /,'').replace(' · ',' in ')+'. the world gets more real.'); return; }
@@ -1102,6 +1146,7 @@ function baseWorldTargets(){ if(!atGuild()) return regionTargets(); const st=W.S
   {x:st.doll.x,z:st.doll.z+1.8,r:3.2,label:'🪆 Mori Doll shop',act:dollShop},
   {x:st.outpost.x,z:st.outpost.z+1.8,r:3.2,label:'🏕 Guild Outpost',act:outpostShop},
   {x:st.alchemy.x,z:st.alchemy.z+1.4,r:3,label:'⚗ Alchemy table (brew)',act:()=>{ togglePanel('jobsP'); log('Pick a brew for Mori in the job panel.'); }},
+  {x:st.alchemy.x-2.2,z:st.alchemy.z+0.4,r:2.2,label:'🧪 Buy Potion of Cure Light Wounds (50 gp)',act:()=>{ const pot=SRD.potion('clw'); if((S.gold|0)<pot.value){ log('The vendor wants '+pot.value+' gold for a '+pot.name+'.'); return; } S.gold-=pot.value; addItem(pot); log('Bought '+pot.name+' for '+pot.value+' gold.'); save(); }},
   {x:st.forge.x-1.5,z:st.forge.z,r:3.5,label:'🔥 Grizzik at the forge (talk · forge jobs)',act:()=>openNpc('grizzik')},
   {x:st.bench.x,z:st.bench.z+1.2,r:3.2,label:'🔮 Item Creation Bench',act:benchUI},
   {x:st.enchantForge.x,z:st.enchantForge.z+1.2,r:3,label:'✦ Enchanting Forge (magic arms)',act:()=>{ if(window.STATIONS){ STATIONS.enableEnchantForge(); } togglePanel('jobsP'); log('Enchanting Forge — craft magic weapons & armor (separate from Mori\'s pot).'); }},
@@ -1118,7 +1163,14 @@ function portalChoices(list){
   const h='<h3>Waystones</h3><p>Several stones stand here. Pick one.</p><div class="row">'+list.map((t,i)=>'<button data-stone="'+i+'">'+(t.label||'Waystone')+'</button>').join('')+'</div>';
   modal(h, card=>{ card.querySelectorAll('[data-stone]').forEach(b=>b.onclick=()=>{ const t=list[+b.dataset.stone]; closeModal(); if(t) t.act(); }); });
 }
-function interact(){ if(crOpen) return; if(curTarget){
+function interact(){ if(crOpen) return;
+  if(mode==='dungeon'&&dun){
+    const close=chests.filter(c=>!c.open&&Math.hypot(c.x-player.pos.x,c.z-player.pos.z)<2.6).sort((a,b)=>Math.hypot(a.x-player.pos.x,a.z-player.pos.z)-Math.hypot(b.x-player.pos.x,b.z-player.pos.z))[0];
+    if(close){ openChest(close); return; }
+    const far=chests.find(c=>!c.open&&Math.hypot(c.x-player.pos.x,c.z-player.pos.z)<4.2);
+    if(far&&mobs.some(m=>m.alive&&m.ag&&Math.hypot(m.x-player.pos.x,m.z-player.pos.z)<8)){ log('The chest is there, but the hunters are on you. Step onto it, or let them give up.'); return; }
+  }
+  if(curTarget){
     if(curTarget.kind==='portal'){ const near=(mode==='world'?worldTargets():[]).filter(t=>t.kind==='portal'&&Math.hypot(t.x-player.pos.x,t.z-player.pos.z)<6); if(near.length>1){ portalChoices(near); return; } }
     curTarget.act(); return; }
   if(mode==='world'){ // gather by hand near a node
@@ -1273,7 +1325,7 @@ function enterDungeon(o){ o=o&&o.ret?o:null;
   // v3.2: progress is kept on retreat — slain foes stay slain, opened chests stay open, until the dungeon is cleared through the portal
   let DS=S.dun[dunName]; const resume=!!DS; if(!DS) DS=S.dun[dunName]={tm:[], dead:[], open:[], rested:false, lvl:dunLvl, theme:themeId, layoutSeed:layoutSeed}; else dunLvl=Math.max(dunLvl,DS.lvl||dunLvl);
   const lastRoom=dun.rooms.length-1;
-  let mi=0; plan.forEach(([ri,list])=>{ const r=dun.rooms[ri]; if(!r) return; list.forEach((k,i)=>{ const idx=mi++; if(!SRD.MONSTERS[k]) return; if(DS.tm[idx]==null) DS.tm[idx]=tmplFor(k); const made=SRD.makeMonster(k,DS.tm[idx]); if(ri===lastRoom) made.boss=true; const depth=dunLvl+Math.floor(ri/2); const m=SRD.scaleMonster?SRD.scaleMonster(made, depth):made; const g=W.creatureMesh(m);
+  let mi=0; plan.forEach(([ri,list])=>{ const r=dun.rooms[ri]; if(!r) return; list.forEach((k,i)=>{ const idx=mi++; if(!SRD.MONSTERS[k]) return; if(DS.tm[idx]==null) DS.tm[idx]=tmplFor(k); const made=SRD.makeMonster(k,DS.tm[idx]); if(ri===lastRoom) made.boss=true; const party=charLevel(); const el=party+Math.floor(ri/4); const m=SRD.scaleToParty?SRD.scaleToParty(made, el, party):made; const g=W.creatureMesh(m);
     const a=dun.tw(r.x0+1+SRD.rnd(Math.max(1,r.x1-r.x0-2)), r.y0+1+SRD.rnd(Math.max(1,r.y1-r.y0-2))); if(ri===lastRoom){ a[0]=dun.center(r)[0]; a[1]=dun.center(r)[1]; }
     const dead=DS.dead.includes(idx); g.position.set(a[0],0,a[1]); g.visible=!dead; dun.scene.add(g); mobs.push({m, g, x:a[0], z:a[1], cd:1+Math.random(), alive:!dead, room:ri, hit:0, idx, ag:false}); }); });
   const chestPlan=(dun.chestPlan&&dun.chestPlan.length)?dun.chestPlan:[{room:1,big:false},{room:2,big:false},{room:lastRoom,big:true}];
@@ -1299,7 +1351,7 @@ function zeroReturn(){ const keep=S.inv.some(i=>i.equipped&&i.fx&&i.fx.zeroKeep)
   if(mode==='dungeon'){ leaveDungeon(); } if(!atGuild()) travelTo(guildId,true); const h=W.STATIONS.hall; player.pos.set(h.x,0,h.z+7); comps.forEach((c,i)=>c.pos.set(h.x-1+i,0,h.z+8.5));
   modal('<h3>⭕ Zero-Return</h3><div class="quote">Your HP hit zero. The Guild calls you home to re-center.</div><div>'+(keep?'Your Zero-Return Band glows — you keep all your gold.':'You dropped '+lost+' gold on the way back.')+'</div>'); save(); }
 function dungeonTargets(){ const t=GATHERING.targets(); chests.forEach(c=>{ if(!c.open) t.push({x:c.x,z:c.z,r:2.2,label:(c.big?'💎 Boss chest':'📦 Loot chest')+' — roll d%',act:()=>openChest(c)}); });
-  (dun.camps&&dun.camps.length?dun.camps:(dun.camp?[dun.camp]:[])).forEach(c=>t.push({x:c.x,z:c.z,r:2.6,label:(S.dun[dunName]||{}).rested?'🔥 Campfire (used this visit)':'🔥 Rest at the campfire (full heal, once this visit)',act:restAtCamp}));
+  (dun.camps&&dun.camps.length?dun.camps:(dun.camp?[dun.camp]:[])).forEach(c=>t.push({x:c.x,z:c.z,r:2.6,label:(S.dun[dunName]||{}).rested?'🔥 Campfire (used this visit)':(hunted()?'🔥 Campfire (foes are still hunting)':'🔥 Rest at the campfire (full heal, once this visit)'),act:restAtCamp}));
   t.push({x:dun.exitAt[0],z:dun.exitAt[1],r:2.6,label:dunRet?'🪜 Climb back out':'🪜 Climb back to the Guild',act:()=>leaveDungeon('You climb out of the Undercroft.')});
   if(!mobs.some(m=>m.alive&&m.m.boss)) t.push({x:dun.portalAt[0],z:dun.portalAt[1],r:2.4,label:'🌀 Portal home (cleared!)',act:()=>{ S.clears++; delete S.dun[dunName]; S.hp=stats().maxHp; leaveDungeon(dunName+' cleared! Level up: you are now level '+charLevel()+' ('+S.hp+' HP). Dungeons feel deeper next time (treasure level '+treasureLevel()+').'); }});
   return t; }
@@ -1345,15 +1397,16 @@ function noteRoomClear(name){ S.roomClears=(S.roomClears||0)+1; log('🕳 Room c
 function dunRoomAt(x,z){ if(!dun||!dun.grid) return -1; const Wt=dun.grid[0].length, Ht=dun.grid.length; const tx=Math.floor(x/2+Wt/2), ty=Math.floor(z/2+Ht/2); return dun.rooms.findIndex(r=>tx>=r.x0&&tx<=r.x1&&ty>=r.y0&&ty<=r.y1); }
 function dunRoomName(){ const i=dunRoomAt(player.pos.x,player.pos.z); return i>=0?dun.rooms[i].name:(dun&&dun.camp&&Math.hypot(player.pos.x-dun.camp.x,player.pos.z-dun.camp.z)<5?'campfire alcove':''); }
 function dunSaveState(){ const DS=S.dun[dunName]; if(!DS) return; DS.dead=mobs.filter(m=>!m.alive).map(m=>m.idx); DS.open=chests.filter(c=>c.open).map(c=>c.ci); DS.lvl=dunLvl; }
+function hunted(){ return mobs.some(m=>m.alive&&m.ag&&Math.hypot(m.x-player.pos.x,m.z-player.pos.z)<10); }
 function restAtCamp(){ const DS=S.dun[dunName]; if(DS&&DS.rested){ log('You already rested on this visit. Leave and come back if you need the fire again.'); return false; }
-  if(mobs.some(m=>m.alive&&m.ag&&Math.hypot(m.x-player.pos.x,m.z-player.pos.z)<14)){ log('You can\'t rest with enemies hunting you!'); return false; }
+  if(hunted()){ log('You can\'t rest yet. A foe is still hunting you. Walk off and they will give up.'); return false; }
   const mx=stats().maxHp, got=mx-S.hp; S.hp=mx; if(DS) DS.rested=true; (dun.camps||(dun.camp?[dun.camp]:[])).forEach(c=>{ c.light.intensity=1.5; c.flame.scale.setScalar(0.4); });
   log('🔥 You rest at the campfire: +'+got+' HP (full). Once this visit — leaving the dungeon relights it.'); save(); return true; }
 function updateDungeon(dt){
   const st=stats(); const proom=dunRoomAt(player.pos.x,player.pos.z);
   mobs.forEach(mb=>{ if(!mb.alive||mode!=='dungeon') return; const dx=player.pos.x-mb.x, dz=player.pos.z-mb.z, d=Math.hypot(dx,dz); const reach=mb.m.size*0.5+0.9;
     // v3.2 aggro: a mob wakes when you enter its room or come within 4.5 m, then hunts you until you leave it 18 m behind
-    if(!mb.ag&&((proom===mb.room&&d<16)||d<4.5)) mb.ag=true; else if(mb.ag&&d>18) mb.ag=false;
+    if(!mb.ag&&d<6) mb.ag=true; else if(mb.ag&&d>10) mb.ag=false;
     const g=mb.g; if(mb.hit>0){ mb.hit-=dt; g.scale.setScalar(1+mb.hit); } else g.scale.setScalar(1);
     if(mb.ag&&d>reach){ const nx=mb.x+dx/d*mb.m.speed*dt, nz=mb.z+dz/d*mb.m.speed*dt; const p={x:mb.x,z:mb.z}; dungeonMove(p,nx,nz,mb.m.size*0.3); mb.x=p.x; mb.z=p.z; g.rotation.y=Math.atan2(dx,dz); }
     g.position.set(mb.x, mb.m.shape==='slime'?0:0, mb.z); const t=clockT*6;

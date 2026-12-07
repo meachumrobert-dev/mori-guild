@@ -79,20 +79,18 @@ function windowsOn(wall, spec){
   }
   return list;
 }
+function slopeY(plate, run, pitch){ return plate+(run/2)*Math.sin(pitch); }
 function gable(parts, w, d, plate, pitch, overhang){
-  const run=d/2+overhang, rise=Math.tan(pitch)*run;
-  const y=plate+rise/2;
+  const run=d/2+overhang, rise=run*Math.sin(pitch);
+  const y=slopeY(plate, run, pitch);
   [-1,1].forEach(s=>push(parts,'roof',0,y,s*(run/2),w+overhang*2,0.12,run,s*pitch,0,0));
   push(parts,'ridge',0,plate+rise,0,w+overhang,0.12,0.14);
   return {kind:'gable', rise:rise, plate:plate, covers:w+overhang*2};
 }
 function hip(parts, w, d, plate, pitch, overhang){
-  const rise=Math.tan(pitch)*Math.min(w,d)/2;
-  const y=plate+rise*0.55;
-  push(parts,'roof',0,y,d/2,w+overhang,0.1,d*0.55,pitch*0.85,0,0);
-  push(parts,'roof',0,y,-d/2,w+overhang,0.1,d*0.55,-pitch*0.85,0,0);
-  push(parts,'roof',w/2,y,0,w*0.55,0.1,d+overhang,0,0,pitch*0.85);
-  push(parts,'roof',-w/2,y,0,w*0.55,0.1,d+overhang,0,0,-pitch*0.85);
+  const run=Math.min(w,d)/2+overhang, rise=run*Math.sin(pitch), y=slopeY(plate, run, pitch);
+  push(parts,'roof',0,y,0,w+overhang*2,0.12,d+overhang*2,pitch*0.65,0,0);
+  push(parts,'ridge',0,plate+rise,0,w*0.45,0.12,0.16);
   return {kind:'hip', rise:rise, plate:plate, slopes:4, covers:Math.max(w,d)+overhang};
 }
 function cone(parts, r, plate){
@@ -178,7 +176,7 @@ function compose(plan, rose){
   let roof;
   if(plan.roof==='hip') roof=hip(parts,w,d,plate,pitch,overhang);
   else if(rose.ridgeAlong==='z'){
-    const run=w/2+overhang, rise=Math.tan(pitch)*run, y=plate+rise/2;
+    const run=w/2+overhang, rise=run*Math.sin(pitch), y=slopeY(plate, run, pitch);
     [-1,1].forEach(s=>push(parts,'roof',s*(run/2),y,0,run,0.12,d+overhang*2,0,0,s*pitch));
     push(parts,'ridge',0,plate+rise,0,0.14,0.12,d+overhang);
     roof={kind:'gable', rise:rise, plate:plate, covers:d+overhang*2, along:'z'};
@@ -214,6 +212,21 @@ function audit(spec){
   }
   return {ok:!problems.length, problems:problems};
 }
+function walls(spec){
+  if(!spec) return [];
+  if(spec.round){
+    const r=spec.r||1.8, n=8, gap=0.7, out=[];
+    for(let i=0;i<n;i++){
+      const a0=i/n*Math.PI*2, a1=(i+1)/n*Math.PI*2;
+      const mid=(a0+a1)/2;
+      if(Math.abs(Math.atan2(Math.sin(mid), Math.cos(mid))-Math.PI/2)<gap) continue;
+      out.push([Math.cos(a0)*r, Math.sin(a0)*r, Math.cos(a1)*r, Math.sin(a1)*r]);
+    }
+    return out;
+  }
+  const w=spec.w||4.8, d=spec.d||3.8, gap=(spec.door&&spec.door.w)||1.1, z=d/2;
+  return [[-w/2,-d/2,w/2,-d/2],[-w/2,-d/2,-w/2,d/2],[w/2,-d/2,w/2,d/2],[-w/2,z,-gap/2,z],[gap/2,z,w/2,z]];
+}
 function placeInFront(origin, face, spec){
   origin=origin||{x:0,z:0};
   face=face||0;
@@ -221,6 +234,6 @@ function placeInFront(origin, face, spec){
   const dist=depth+6;
   return {x:origin.x+Math.sin(face)*dist, z:origin.z+Math.cos(face)*dist, yaw:face+Math.PI};
 }
-root.ASSEMBLE={PIECES, BLUEPRINTS, STOREY, vary, windrose, compose, audit, placeInFront, hash, unit};
+root.ASSEMBLE={PIECES, BLUEPRINTS, STOREY, vary, windrose, compose, audit, walls, placeInFront, hash, unit};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.ASSEMBLE;
 })(typeof window!=='undefined'?window:globalThis);

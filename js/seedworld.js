@@ -329,9 +329,14 @@ function frameHouse(plot, biome, thatch){ const h=heightAt(plot.x,plot.z); const
   F.colliders.boxes.push({x:plot.x, z:plot.z, hw:plot.w/2, hd:plot.d/2, yaw:plot.yaw||0, name:'house'});
   g.userData.card={cell:opt.houseCell?opt.houseCell(plot.x,plot.z):4, w:Math.max(plot.w,plot.d)*1.1, h:(g.userData.h||4), tint:wall, role:plot.role};
   return g; }
-function layFarm(f){ const h=heightAt(f.x,f.z); const g=new T.Group(); g.position.set(f.x,h,f.z); g.rotation.y=f.yaw||0; siteRoot.add(g);
+function drapeSoil(g, w, d, mat){ const n=3, pos=[], idx=[];
+  for(let iz=0;iz<=n;iz++) for(let ix=0;ix<=n;ix++){ const lx=-w/2+(w*ix)/n, lz=-d/2+(d*iz)/n; const y=Math.max(-0.7, Math.min(0.7, heightAt(g.position.x+lx, g.position.z+lz)-g.position.y))+0.03; pos.push(lx,y,lz); }
+  for(let iz=0;iz<n;iz++) for(let ix=0;ix<n;ix++){ const a=iz*(n+1)+ix, b=a+1, c=a+(n+1), d0=c+1; idx.push(a,c,b, b,c,d0); }
+  const geo=new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos,3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const mesh=new T.Mesh(geo, mat); mesh.receiveShadow=true; g.add(mesh); return mesh; }
+function layFarm(f){ const h=heightAt(f.x,f.z); const g=new T.Group(); g.position.set(f.x,h,f.z); siteRoot.add(g);
   const soil=TX('soil','#6a4a28',2.2), straw=TX('cornfield','#c2a15a',2);
-  mk(new T.BoxGeometry(f.w,0.08,f.d),soil,0,0.05,0,g);
+  drapeSoil(g, f.w, f.d, soil);
   if(f.edge&&f.edge.length>2){ for(let i=1;i<f.edge.length;i++){ const a=f.edge[i-1], b=f.edge[i]; const mx=(a.x+b.x)/2, mz=(a.z+b.z)/2, sl=Math.hypot(b.x-a.x,b.z-a.z)||0.2; const row=mk(new T.BoxGeometry(sl,0.06,0.28),straw,mx,0.12,mz,g); row.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x); } }
   else for(let i=-2;i<=2;i++) mk(new T.BoxGeometry(f.w*0.86,0.06,0.28),straw,0,0.1,i*(f.d/6),g);
   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>mk(new T.BoxGeometry(0.14,0.7,0.14),TX('wood_planks','#5a3d28',1),sx*(f.w/2-0.2),0.35,sz*(f.d/2-0.2),g));
@@ -346,7 +351,7 @@ function layRoadWorks(id, A){
   F.bridges=[]; F.curve=[];
   const placed=[];
   F.roads.slice(0,3).forEach((seg,i)=>{
-    const built=ROADS.build([seg], heightAt, {seaY:F.seaY, step:8, sway:26, cap:140, gap:6, tech:F.stage>=4?2:0, roadSeed:roadSeed+'|'+id+'|'+i, bridgeSeed:bridgeSeed+'|'+id+'|'+i, id:()=>'road-'+id+'-'+i});
+    const built=ROADS.build([seg], heightAt, {seaY:F.seaY, step:16, sway:26, cap:36, gap:6, tech:F.stage>=4?2:0, roadSeed:roadSeed+'|'+id+'|'+i, bridgeSeed:bridgeSeed+'|'+id+'|'+i, id:()=>'road-'+id+'-'+i});
     built.meshes.forEach(spec=>{
       if(spec.kind==='ribbon'){
         const rib=roadRibbon(spec); if(rib){ rib.userData.road=spec.id; siteRoot.add(rib); placed.push(spec); }
@@ -429,10 +434,12 @@ function buildSite(){
     const prof=(st>=4?GROUNDED.civicProfile:GROUNDED.hamletProfile)({id, biome:inf.biome, gov:cs?cs.gov:'hamlet', power:cs?cs.power:1, guild:!!F.guild, clan:!!(cs&&cs.clan), sister:!!(cs&&cs.sister), rng:P.rngFor(P.seed,'civic',id)});
     const blocks=[]; if(F.barrow) blocks.push({x:F.barrow.x,z:F.barrow.z,r:8}); if(F.waystone) blocks.push({x:F.L.x+3,z:F.L.z-2,r:2}); if(st>=4) blocks.push({x:A.x,z:A.z-10,r:6});
     const plan=GROUNDED.planSettlement({rng:rnd, anchor:A, city:st>=4, biome:inf.biome, heightAt, seaY:F.seaY, roadDist, nearestRoad, blocks, irrigationReach:prof.irrigationReach});
-    F.settlement={form:plan.form, civic:plan.civic, farms:plan.farms, plots:plan.plots.length, culture:prof.culture, race:prof.race, arts:prof.arts, beast:prof.beast, reach:plan.reach, crest:prof.crest};
-    plan.paths.forEach(p=>{ if(Math.hypot(p[2]-p[0],p[3]-p[1])>1.5) F.roads.push(p); });
+    const phase=st>=4?2:1; const reach=plan.reach||48; const core=reach*(phase>=2?1:0.62);
+    const plots=(plan.plots||[]).filter(p=>Math.hypot(p.x-A.x,p.z-A.z)<=core+8);
+    F.settlement={form:plan.form, civic:plan.civic, farms:plan.farms, plots:plots.length, reserved:Math.max(0,(plan.plots||[]).length-plots.length), phase:phase, districts:{core:'houses', expansion:phase>=2?'open':'reserved'}, culture:prof.culture, race:prof.race, arts:prof.arts, beast:prof.beast, reach:reach, crest:prof.crest};
+    plan.paths.forEach(p=>{ const mx=(p[0]+p[2])/2, mz=(p[1]+p[3])/2; if(Math.hypot(p[2]-p[0],p[3]-p[1])<6) return; if(Math.hypot(mx-A.x,mz-A.z)>core+14) return; F.roads.push(p); });
     if(Math.hypot(plan.civic.x-A.x,plan.civic.z-A.z)>4) F.flats.push({x:plan.civic.x,z:plan.civic.z,r0:8,r1:14,h:baseHeightAt(plan.civic.x,plan.civic.z)});
-    plan.plots.forEach(p=>frameHouse(p, inf.biome, prof.thatch));
+    plots.forEach(p=>frameHouse(p, inf.biome, prof.thatch));
     if(window.HOUSES){
       const lanes=(plan.paths||[]).filter(p=>Math.hypot(p[2]-p[0],p[3]-p[1])<80);
       const laid=HOUSES.along(lanes, rnd, {blocks:[{x:plan.civic.x,z:plan.civic.z,r:8}]});

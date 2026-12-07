@@ -270,8 +270,10 @@ function drawAssembly(g, spec){
     const k=mats[p.kind]?p.kind:'wall';
     (boxes[k]||(boxes[k]=[])).push(p);
   });
-  if(window.GROUNDED) GROUNDED.attachFrame(T, g, {parts:[].concat.apply([], Object.keys(boxes).map(k=>boxes[k].map(p=>Object.assign({}, p, {kind:k==='foundation'||k==='floor'||k==='stair'||k==='arch'?'timber':k})))), gable:{halfD:0,y0:0,y1:0,x:0}, pitch:0.5, ridgeY:spec.height}, {stone:stone, timber:wood, wall:plaster, roof:roof, door:door, window:glass}, {shadow:true});
-  g.userData.h=spec.height; g.userData.assembly=spec.id; g.userData.roof=spec.roof.kind; g.userData.rooms=spec.rooms; g.userData.storeys=spec.storeys;
+  const gable=spec.roof&&spec.roof.kind==='gable'&&spec.roof.along!=='z'?{halfD:spec.d/2, y0:spec.plate, y1:spec.plate+spec.roof.rise, x:spec.w/2}:{halfD:0,y0:0,y1:0,x:0};
+  if(window.GROUNDED) GROUNDED.attachFrame(T, g, {parts:[].concat.apply([], Object.keys(boxes).map(k=>boxes[k].map(p=>Object.assign({}, p, {kind:k==='foundation'||k==='floor'||k==='stair'||k==='arch'?'timber':k})))), gable:gable, pitch:0.49, ridgeY:spec.height}, {stone:stone, timber:wood, wall:plaster, roof:roof, door:door, window:glass}, {shadow:true});
+  g.userData.h=spec.height; g.userData.assembly=spec.id; g.userData.roof=spec.roof&&spec.roof.kind; g.userData.rooms=spec.rooms; g.userData.storeys=spec.storeys;
+  g.userData.foot=spec.footprint; g.userData.doorW=spec.door&&spec.door.w; g.userData.spec=spec;
   return g;
 }
 function buildStructure(type, seed){
@@ -478,7 +480,7 @@ function roads(scene,hf,opt){
   if(!window.ROADS||!window.TOWNPLAN) return null;
   opt=opt||{};
   const plan=TOWNPLAN.guild();
-  const built=ROADS.build(plan.streets, hf||height, {step:4, cap:28, sway:opt.sway==null?12:opt.sway, roadSeed:opt.roadSeed, bridgeSeed:opt.bridgeSeed, gap:100, id:(s,i)=>'town-'+i});
+  const built=ROADS.build(plan.streets, hf||height, {step:14, cap:10, sway:opt.sway==null?12:opt.sway, roadSeed:opt.roadSeed, bridgeSeed:opt.bridgeSeed, gap:100, id:(s,i)=>'town-'+i});
   const g=new T.Group(); g.name='townRoads'; scene.add(g);
   built.meshes.forEach(spec=>{
     if(spec.kind!=='ribbon') return;

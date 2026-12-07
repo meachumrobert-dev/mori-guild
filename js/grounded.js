@@ -585,6 +585,7 @@ function attachFrame(T, parent, spec, mats, hooks){
     [-1,1].forEach(s=>{
       try{
         const sh=new T.Shape(); const g=spec.gable;
+        if(!g||!(g.halfD>0.2)||!(g.y1>g.y0+0.05)) return;
         sh.moveTo(-g.halfD, g.y0); sh.lineTo(g.halfD, g.y0); sh.lineTo(0, g.y1); sh.closePath();
         const geo=new T.ExtrudeGeometry(sh,{depth:0.16,bevelEnabled:false});
         geo.translate(0,0,-0.08); geo.rotateY(-Math.PI/2); geo.translate(s*g.x,0,0);

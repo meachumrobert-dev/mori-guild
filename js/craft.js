@@ -21,7 +21,7 @@ const SPELLS={
   featherfall:{name:'Feather Fall',        lvl:1, dur:'round', fx:{},                 school:'Transmutation'},
   darkvision: {name:'Darkvision',          lvl:2, dur:'hour',  fx:{},                 school:'Transmutation'},
   light:      {name:'Light',               lvl:0, dur:'10min', fx:{},                 school:'Evocation'},
-  curelight:  {name:'Cure Light Wounds',   lvl:1, dur:'inst',  fx:{regen:1},          school:'Conjuration'},
+  curelight:  {name:'Cure Light Wounds',   lvl:1, dur:'inst',  fx:{heal:'1d8+1'},     school:'Conjuration'},
   truestrike: {name:'True Strike',         lvl:1, dur:'round', fx:{atk:1},            school:'Divination'}
 };
 const METAMAGIC={ extend:{name:'Extend Spell',up:1}, empower:{name:'Empower Spell',up:2}, maximize:{name:'Maximize Spell',up:3}, quicken:{name:'Quicken Spell',up:4},
@@ -103,7 +103,7 @@ function price(cfg, rules, crafterCL){
   const time=ritual?{instant:true, label:'Instant (Quickened Ritual)', days:0}
     : {instant:false, days:Math.max(1/3, Math.ceil(days)), label: magic<=0?'—': days<1?'8 hours (minimum)':Math.ceil(days).toLocaleString()+' days'};
   const total=base.price+magic;
-  const fx=Object.assign({}, base.fx); lines.forEach(l=>{ const f=SPELLS[l.key].fx; for(const k in f) fx[k]=(fx[k]||0)+f[k]; });
+  const fx=Object.assign({}, base.fx); lines.forEach(l=>{ const f=SPELLS[l.key].fx; for(const k in f) fx[k]=typeof f[k]==='string'?f[k]:(fx[k]||0)+f[k]; });
   // v3.2: the enhancement bonus lives on item.bonus (not fx) and the armor's SRD base AC comes from its type, so nothing is counted twice
   const clTooHigh=lines.some(l=>l.cl>ccl); if(clTooHigh) issues.push('Item caster level '+Math.max(...lines.map(l=>l.cl))+' is above the crafter\'s CL '+ccl+'.');
   if(['scroll','potion','wand'].includes(useKey)&&lines.length>1) issues.push(base.name+'s hold one spell.');
@@ -113,7 +113,8 @@ function price(cfg, rules, crafterCL){
 }
 const PRESETS={ strider:{label:"Robert's Strider Armor", name:"Robert's Strider Armor", base:'chainshirt', use:'continuous', spells:['expeditious','longstrider','catsgrace','haste'], meta:[], clBonus:0, charges:3, enh:0, ritual:false, crafter:'mori'} };
 function staleBenchName(name, base){
-  if(!name||name==='My Wondrous Item'||name==='Cloak') return true;
+  if(name==='My Wondrous Item') return false;
+  if(!name||name==='Cloak') return true;
   if(/strider armor/i.test(name)&&base!=='chainshirt') return true;
   const cur=BASES[base]&&BASES[base].name;
   if(cur&&(name===cur||name.indexOf(cur+' of ')===0)) return false;
