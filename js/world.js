@@ -252,7 +252,7 @@ function resources(scene, colliders){
 const STRUCTS={
   house:     {label:'House',      cost:{timber:6, ore:2},           time:9,  r:2.6, desc:'Timber cottage. More Guild folk.'},
   wall:      {label:'Stone Wall', cost:{ore:4},                     time:6,  r:2.2, desc:'A stout wall section.'},
-  lantern:   {label:'Neon Lantern',cost:{timber:1, ore:1},          time:4,  r:0.4, desc:'Lights the night, neon.'},
+  lantern:   {label:'Glowstone Lantern',cost:{timber:1, ore:1},          time:4,  r:0.4, desc:'A magic lantern. Glowstone, not a machine.'},
   market:    {label:'Market',     cost:{timber:8, ore:3, larpy:2},  time:12, r:3.2, desc:'Stalls for traders.'},
   shrine:    {label:'Shrine',     cost:{timber:3, ore:6, herbs:2},  time:12, r:2.4, desc:'A quiet shrine. Re-centering.'},
   tower:     {label:'Watchtower', cost:{timber:8, ore:4},           time:12, r:1.8, desc:'A round tower. See the road.'},
@@ -303,7 +303,7 @@ function buildStructure(type, seed){
   } else if(type==='lantern'){
     mesh(new T.CylinderGeometry(0.08,0.12,2.8,6),M('#2a2a30'),0,1.4,0,g);
     mesh(new T.BoxGeometry(0.6,0.08,0.08),M('#2a2a30'),0.25,2.75,0,g);
-    const c=['#22d3ee','#ff3df0','#facc15','#a3ff12'][Math.floor(R()*4)];
+    const c='#e6b450';
     const lamp=mesh(new T.OctahedronGeometry(0.25),M(c,{e:c,ei:1.6}),0.5,2.45,0,g); lamp.castShadow=false;
     const halo=new T.Mesh(new T.SphereGeometry(0.7,10,8),new T.MeshBasicMaterial({color:c,transparent:true,opacity:0.15,depthWrite:false,blending:T.AdditiveBlending})); halo.position.copy(lamp.position); g.add(halo);
     g.userData.lamp=lamp; g.userData.halo=halo; g.userData.h=3;

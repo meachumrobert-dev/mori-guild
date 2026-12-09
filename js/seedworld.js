@@ -330,7 +330,7 @@ function frameHouse(plot, biome, thatch){ const h=heightAt(plot.x,plot.z); const
   g.userData.card={cell:opt.houseCell?opt.houseCell(plot.x,plot.z):4, w:Math.max(plot.w,plot.d)*1.1, h:(g.userData.h||4), tint:wall, role:plot.role};
   return g; }
 function drapeSoil(g, w, d, mat){ const n=3, pos=[], idx=[];
-  for(let iz=0;iz<=n;iz++) for(let ix=0;ix<=n;ix++){ const lx=-w/2+(w*ix)/n, lz=-d/2+(d*iz)/n; const y=Math.max(-0.7, Math.min(0.7, heightAt(g.position.x+lx, g.position.z+lz)-g.position.y))+0.03; pos.push(lx,y,lz); }
+  for(let iz=0;iz<=n;iz++) for(let ix=0;ix<=n;ix++){ const lx=-w/2+(w*ix)/n, lz=-d/2+(d*iz)/n; const y=heightAt(g.position.x+lx, g.position.z+lz)-g.position.y+0.03; pos.push(lx,y,lz); }
   for(let iz=0;iz<n;iz++) for(let ix=0;ix<n;ix++){ const a=iz*(n+1)+ix, b=a+1, c=a+(n+1), d0=c+1; idx.push(a,c,b, b,c,d0); }
   const geo=new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos,3)); geo.setIndex(idx); geo.computeVertexNormals();
   const mesh=new T.Mesh(geo, mat); mesh.receiveShadow=true; g.add(mesh); return mesh; }
@@ -364,16 +364,13 @@ function layRoadWorks(id, A){
     });
     const dest=stones.filter(s=>s.road===i)[0];
     if(!dest) return;
-    [[seg[0],seg[1]],[seg[2],seg[3]]].forEach(([x,z],ei)=>{
-      const ang=i*2.2+ei*1.7;
-      let px=x+Math.cos(ang)*8, pz=z+Math.sin(ang)*8;
-      const kx=A.x, kz=A.z-10;
-      if(Math.hypot(px-kx, pz-kz)<10){ px=kx+Math.cos(ang)*16; pz=kz+Math.sin(ang)*16; }
-      const ws=new T.Group(); ws.position.set(px, heightAt(px,pz), pz); siteRoot.add(ws);
-      mk(new T.CylinderGeometry(0.45,0.7,2.2,6), M('#6f7480'), 0, 1.1, 0, ws);
-      mk(new T.TorusGeometry(0.6,0.05,6,16), M('#a3ff12',{e:'#a3ff12',ei:1}), 0, 1.8, 0, ws);
-      F.targets.push({x:px, z:pz+1.2, r:2.2, label:'🗿 Waystone to '+dest.name, kind:'portal', dest:dest.dest});
-    });
+    const far=seg[2], farz=seg[3];
+    if(F.targets.some(t=>t.kind==='portal'&&t.dest===dest.dest)) return;
+    const spot=findLand(far, farz);
+    const ws=new T.Group(); ws.position.set(spot.x, heightAt(spot.x,spot.z), spot.z); siteRoot.add(ws);
+    mk(new T.CylinderGeometry(0.45,0.7,2.2,6), M('#6f7480'), 0, 1.1, 0, ws);
+    mk(new T.TorusGeometry(0.6,0.05,6,16), M('#a3ff12',{e:'#a3ff12',ei:1}), 0, 1.8, 0, ws);
+    F.targets.push({x:spot.x, z:spot.z+1.2, r:2.2, label:'🗿 Waystone to '+dest.name, kind:'portal', dest:dest.dest});
   });
   if(window.RECIPES){
     const trees=[];
@@ -404,18 +401,29 @@ function placeBridge(b){
   mesh.name='bridge'; mesh.userData.bridge=spec.style; mesh.userData.bridgeId=b.id; mesh.userData.living=!!b.living; mesh.userData.terrain=true; siteRoot.add(mesh);
   if(b.living){ [-0.45,0.45].forEach(x=>{ const eye=new T.Mesh(new T.SphereGeometry(0.22,8,6), new T.MeshBasicMaterial({color:'#ffd27a'})); eye.position.set(x, 0.72, 0.2); mesh.add(eye); }); }
 }
+function onLand(x,z){ if(isVoidAt(x,z)) return false; const h=heightAt(x,z); if(F.seaY!=null&&h<F.seaY+1.1) return false; return true; }
+function findLand(x,z){ if(onLand(x,z)) return {x:x,z:z}; for(let r=8;r<=200;r+=8){ for(let k=0;k<12;k++){ const a=k/12*Math.PI*2, px=x+Math.cos(a)*r, pz=z+Math.sin(a)*r; if(onLand(px,pz)) return {x:px,z:pz}; } } return {x:x,z:z}; }
+function routeLeg(x0,z0,dx,dz){
+  const start=findLand(x0+dx*36, z0+dz*36);
+  let x=start.x, z=start.z, pts=[[x,z]];
+  for(let i=0;i<7;i++){ let best=null, bh=1e9;
+    for(let s=-1;s<=1;s++){ const a=Math.atan2(dz,dx)+s*0.4; const nx=x+Math.cos(a)*40, nz=z+Math.sin(a)*40; if(!onLand(nx,nz)) continue; const h=heightAt(nx,nz); if(h<bh){ bh=h; best={x:nx,z:nz}; } }
+    if(!best) break; x=best.x; z=best.z; pts.push([x,z]); if(Math.hypot(x-x0,z-z0)>260) break; }
+  const end=pts[pts.length-1];
+  return [pts[0][0], pts[0][1], end[0], end[1]];
+}
 function buildSite(){
-  const id=F.id, st=F.stage, inf=F.info; const rnd=P.rngFor(P.seed,'site',id); const A=F.A;
-  // the waystone you arrive at
-  if(!F.guild){ const L=F.L; const ws=new T.Group(); ws.position.set(L.x+3,heightAt(L.x+3,L.z-2),L.z-2); siteRoot.add(ws);
+  const id=F.id, st=F.stage, inf=F.info; const rnd=P.rngFor(P.seed,'site',id);
+  const hub0=findLand(F.A.x, F.A.z); F.A.x=hub0.x; F.A.z=hub0.z; const A=F.A;
+  if(!F.guild){ const spot=findLand(F.L.x+3, F.L.z-2); const ws=new T.Group(); ws.position.set(spot.x,heightAt(spot.x,spot.z),spot.z); siteRoot.add(ws);
     mk(new T.CylinderGeometry(0.5,0.8,2.6,6),M('#6f7480'),0,1.3,0,ws); const rune=mk(new T.TorusGeometry(0.7,0.06,6,20),M('#a3ff12',{e:'#a3ff12',ei:1}),0,2.0,0,ws); ws.userData.rune=rune; F.waystone=ws;
-    F.colliders.circles.push({x:L.x+3,z:L.z-2,r:0.9}); F.targets.push({x:L.x+3,z:L.z-1,r:3.2,label:'🗿 Waystone — open the Globe',kind:'globe'}); }
+    F.colliders.circles.push({x:spot.x,z:spot.z,r:0.9}); F.targets.push({x:spot.x,z:spot.z+1,r:3.2,label:'🗿 Waystone — open the Globe',kind:'globe'}); }
   if(st===0){ if(!F.guild) F.targets.push({x:F.L.x,z:F.L.z-8,r:6,label:'▦ Unprogrammed void — ask Mori to seed it',kind:'void'}); return; }
   if(!inf.isLand) return;
   // roads to programmed neighbours
-  if(st>=2){ const nb=P.neighbors(id).filter(n=>stageOf(n)>=2&&P.regionInfo(n).isLand); const dirs=nb.map(n=>{ const l=toLocal(P.regionCenter(n)); const m=Math.hypot(l.x,l.z)||1; return [l.x/m,l.z/m]; });
-    if(!dirs.length) dirs.push([1,0],[-0.3,-0.95]);
-    dirs.forEach(([dx,dz])=>F.roads.push([A.x,A.z,A.x+dx*900,A.z+dz*900]));
+  if(st>=2){ const nb=P.neighbors(id).filter(n=>stageOf(n)>=2&&P.regionInfo(n).isLand).slice(0,3); let dirs=nb.map(n=>{ const l=toLocal(P.regionCenter(n)); const m=Math.hypot(l.x,l.z)||1; return [l.x/m,l.z/m]; });
+    if(!dirs.length) dirs=[[1,0],[-0.2,-0.98]];
+    dirs.forEach(([dx,dz])=>F.roads.push(routeLeg(A.x,A.z,dx,dz)));
     if(F.guild) F.roads.push([0,22,A.x,A.z]);
     layRoadWorks(id, A);
     }
@@ -426,7 +434,8 @@ function buildSite(){
     mk(new T.BoxGeometry(0.9,3.4,0.9),stone,-1.8,1.7,5.6,g); mk(new T.BoxGeometry(0.9,3.4,0.9),stone,1.8,1.7,5.6,g); mk(new T.BoxGeometry(4.6,0.8,1.1),stone,0,3.6,5.6,g);
     mk(new T.PlaneGeometry(2.7,2.8),new T.MeshBasicMaterial({color:'#050508'}),0,1.4,5.5,g);
     const nm=P.regionName(id).replace(/^The /,'').split(' ')[0]+' Barrow'; const lv=Math.min(9,1+Math.round(P.angle(P.regionCenter(id),P.regionCenter(opt.guildId()))*4));
-    F.colliders.circles.push({x:bx,z:bz,r:6.4}); F.targets.push({x:bx,z:bz+8,r:3.4,label:'🕳 Enter the '+nm+' (danger +'+lv+')',kind:'dungeon',name:nm,lvl:lv}); F.barrow={x:bx,z:bz+9}; }
+    if(!F.colliders.boxes) F.colliders.boxes=[];
+    F.colliders.boxes.push({x:bx, z:bz-1.2, hw:5.5, hd:4.2, yaw:0, name:'barrow'}); F.targets.push({x:bx,z:bz+8,r:3.4,label:'🕳 Enter the '+nm+' (danger +'+lv+')',kind:'dungeon',name:nm,lvl:lv}); F.barrow={x:bx,z:bz+9}; }
   // villages: plots, a haul path, and a field sited by a water probe — not a flow model
   const mains=F.roads.slice();
   if(st>=3&&window.GROUNDED){
@@ -436,7 +445,7 @@ function buildSite(){
     const plan=GROUNDED.planSettlement({rng:rnd, anchor:A, city:st>=4, biome:inf.biome, heightAt, seaY:F.seaY, roadDist, nearestRoad, blocks, irrigationReach:prof.irrigationReach});
     const phase=st>=4?2:1; const reach=plan.reach||48; const core=reach*(phase>=2?1:0.62);
     const plots=(plan.plots||[]).filter(p=>Math.hypot(p.x-A.x,p.z-A.z)<=core+8);
-    F.settlement={form:plan.form, civic:plan.civic, farms:plan.farms, plots:plots.length, reserved:Math.max(0,(plan.plots||[]).length-plots.length), phase:phase, districts:{core:'houses', expansion:phase>=2?'open':'reserved'}, culture:prof.culture, race:prof.race, arts:prof.arts, beast:prof.beast, reach:reach, crest:prof.crest};
+  F.settlement={form:plan.form, civic:{x:plan.civic.x,z:plan.civic.z}, farms:plan.farms, plots:plots.length, reserved:Math.max(0,(plan.plots||[]).length-plots.length), phase:phase, districts:{core:'houses', roads:'planned', expansion:phase>=2?'open':'reserved'}, culture:prof.culture, race:prof.race, arts:prof.arts, beast:prof.beast, reach:reach, crest:prof.crest};
     plan.paths.forEach(p=>{ const mx=(p[0]+p[2])/2, mz=(p[1]+p[3])/2; if(Math.hypot(p[2]-p[0],p[3]-p[1])<6) return; if(Math.hypot(mx-A.x,mz-A.z)>core+14) return; F.roads.push(p); });
     if(Math.hypot(plan.civic.x-A.x,plan.civic.z-A.z)>4) F.flats.push({x:plan.civic.x,z:plan.civic.z,r0:8,r1:14,h:baseHeightAt(plan.civic.x,plan.civic.z)});
     plots.forEach(p=>frameHouse(p, inf.biome, prof.thatch));
@@ -467,7 +476,7 @@ function buildSite(){
     built.meshes.forEach(spec=>{ if(spec.kind==='ribbon'){ const rib=roadRibbon(spec); if(rib) siteRoot.add(rib); } }); }
   // city-state
   if(st>=4){ const cs=P.cityState(id,opt.guildId()); const stone=TX('stone_castle','#9a958a',3), dark=TX('stone_castle','#6e6a62',3); const h0=heightAt(A.x,A.z); const RW=72, segs=28;
-    const gates=F.roads.filter(r=>r[0]===A.x&&r[1]===A.z).map(r=>Math.atan2(r[3]-r[1],r[2]-r[0]));
+    const gates=F.roads.map(r=>Math.atan2(r[3]-r[1],r[2]-r[0]));
     for(let i=0;i<segs;i++){ const a0=i/segs*Math.PI*2, a1=(i+1)/segs*Math.PI*2, am=(a0+a1)/2; if(gates.some(g=>Math.abs(Math.atan2(Math.sin(am-g),Math.cos(am-g)))<0.12)) continue;
       const x0=A.x+Math.cos(a0)*RW, z0=A.z+Math.sin(a0)*RW, x1=A.x+Math.cos(a1)*RW, z1=A.z+Math.sin(a1)*RW; const L=Math.hypot(x1-x0,z1-z0); const mx=(x0+x1)/2, mz=(z0+z1)/2;
       const w=mk(new T.BoxGeometry(L+0.6,6,1.6),stone,mx,heightAt(mx,mz)+2.6,mz); w.rotation.y=-Math.atan2(z1-z0,x1-x0); F.colliders.segs.push([x0,z0,x1,z1]);
@@ -479,7 +488,8 @@ function buildSite(){
     const bm=new T.MeshLambertMaterial({map:bannerTex(cs), side:T.DoubleSide}); [[-4.2],[4.2]].forEach(([x])=>{ const b=mk(new T.PlaneGeometry(2.6,4.2),bm,x,8,6.15,kp); });
     const pole=mk(new T.CylinderGeometry(0.15,0.15,8,5),M('#3a3a3a'),0,16,0,kp); const flag=mk(new T.PlaneGeometry(4.5,3),bm,2.3,18.5,0,kp); F.flag=flag;
     const sg=signSprite([(cs.guild?'⚒ ':'⚑ ')+cs.name, cs.govName+' · '+cs.ruler], cs.banner[0]); sg.position.set(0,25,0); kp.add(sg);
-    F.colliders.circles.push({x:A.x,z:A.z-10,r:10}); F.targets.push({x:A.x,z:A.z-2,r:5,label:'⚑ '+cs.name+' — '+cs.ruler,kind:'city',city:id});
+    if(!F.colliders.boxes) F.colliders.boxes=[];
+    F.colliders.boxes.push({x:A.x, z:A.z-10, hw:7.2, hd:6.2, yaw:0, name:'keep'}); F.targets.push({x:A.x,z:A.z-2,r:5,label:'⚑ '+cs.name+' — '+cs.ruler,kind:'city',city:id});
     F.city=cs; }
   function house(x,z,rndFn){ const r=rndFn||rnd; return frameHouse({x,z,yaw:r()*6.28,w:4+r()*1.5,d:3.4+r(),wallH:2.5,role:'house'}, inf.biome, true); }
   if(opt.siteHook) opt.siteHook(F,{root:siteRoot,mk,M,TX,heightAt,signSprite,bannerTex,house,rnd});
@@ -496,6 +506,7 @@ function setFrame(id, guild){
   if(coastal){ const shore=rawH(30,0).h; F.seaY=shore+0.4; }
   TFD=(opt.tf&&F.stage>0)?opt.tf.bind(id):(opt.tf&&opt.tf.bind(-1),null);
   F.A=guild?{x:170,z:140}:{x:0,z:0}; F.L=guild?{x:0,z:8}:{x:0,z:F.stage>=4?55:F.stage>=3?50:26};
+  if(coastal){ const land=findLand(F.A.x, F.A.z); F.A.x=land.x; F.A.z=land.z; const landL=findLand(F.L.x, F.L.z); F.L.x=landL.x; F.L.z=landL.z; }
   if(F.stage>0&&inf.isLand&&F.stage>=3) F.flats.push({x:F.A.x,z:F.A.z,r0:F.stage>=4?20:10,r1:F.stage>=4?36:18,h:rawH(F.A.x,F.A.z).h});
   if(!guild&&F.stage>0) F.flats.push({x:F.L.x,z:F.L.z,r0:6,r1:20,h:rawH(F.L.x,F.L.z).h});
   if(water){ root.remove(water); water=null; }

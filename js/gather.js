@@ -134,6 +134,7 @@ function okSpot(x,z){ const SW=window.SEEDWORLD||X.SW, F=SW.F; if(SW.isVoidAt&&S
 function genCell(ci,cj){ const SW=X.SW, F=SW.F, rnd=P().rngFor(P().seed,'gath',F.id,ci,cj), out=[]; if(F.stage<1) return out;
   for(let k=0;k<2;k++){ let x=(ci+0.12+rnd()*0.76)*CELL, z=(cj+0.12+rnd()*0.76)*CELL; const roll=rnd(), roll2=rnd(), rot=rnd()*6.283, s=0.8+rnd()*0.45; const b=F.guild&&Math.hypot(x,z)<200?'guild':SW.biomeAt(x,z);
     const B=b==='guild'?'grass':b; const dens=(DENS[b]||0.4)*(k?0.45:1)*(X.mobile?0.8:1); if(roll>dens) continue; if(!okSpot(x,z)) continue;
+    if(b!=='guild'){ const hub=F.settlement&&F.settlement.civic?F.settlement.civic:F.A; const far=hub?Math.hypot(x-(hub.x||0),z-(hub.z||0)):999; if(far>80&&rnd()>0.18) continue; if(F.roads.length&&SW.roadDist(x,z)<8) continue; }
     const tw=TYPEW[B]||TYPEW.grass; const type=pickW(()=>roll2,['herb','ore','stone','wood'],t=>tw[['herb','ore','stone','wood'].indexOf(t)]); if(type==='wood'&&!(tw[3]>0)) continue;
     const list=(type==='herb'?HERBS[B]||HERBS.grass:type==='ore'?ORE_BIO[B]||ORE_BIO._:type==='stone'?STONES[B]||STONES._:WOODS[B]||WOODS._);
     let rid=pickW(rnd,list,id=>TW[R[id].tier]*(B==='mountain'&&R[id].fam==='ore'&&R[id].tier>=3?3:1));
@@ -346,6 +347,19 @@ function suggest(){ if(!X||X.mode()!=='world'||!nodes.length) return null; const
 function count(key){ const s=X.S(); if(key.startsWith('r:')) return s.reag[key.slice(2)]||0; if(key.startsWith('f:')){ const f=key.slice(2); let n=0; for(const id in s.reag) if(R[id]&&R[id].fam===f) n+=s.reag[id]; return n; } return 0; }
 function stand(k){ let n=0; const s=X.S(); for(const id in s.reag){ const r=R[id]; if(r&&famGeneric[r.fam]===k) n+=s.reag[id]; } return n; } // reagents that can stand in for a generic counter
 const IRON={iron_ore:1, bog_iron_ore:1};
+function spendPlan(key, n){
+  const s=X.S(); if(!s.reag) s.reag={};
+  const out=[]; let left=n|0;
+  if(key==='herbs'||key==='ore'||key==='timber'){
+    const loose=Math.min(s[key]|0, left);
+    if(loose){ out.push({id:key, name:key, n:loose}); left-=loose; }
+  }
+  const f=key.startsWith('f:')?key.slice(2):null;
+  const ids=Object.keys(s.reag).filter(id=>R[id]&&(key==='iron'?IRON[id]:(f?R[id].fam===f:famGeneric[R[id].fam]===key))).sort((a,b)=>R[a].tier-R[b].tier);
+  ids.forEach(id=>{ if(!left) return; const t=Math.min(left, s.reag[id]|0); if(t){ out.push({id:id, name:R[id].name, n:t}); left-=t; } });
+  if(left) out.push({id:key, name:key, n:left, short:true});
+  return out;
+}
 function spendKey(key,n){ const s=X.S(); if(!s.reag) s.reag={}; if(key.startsWith('r:')){ s.reag[key.slice(2)]-=n; return; } const f=key.startsWith('f:')?key.slice(2):null;
   const ids=Object.keys(s.reag).filter(id=>R[id]&&(key==='iron'?IRON[id]:(f?R[id].fam===f:famGeneric[R[id].fam]===key))).sort((a,b)=>R[a].tier-R[b].tier); for(const id of ids){ const t=Math.min(n,s.reag[id]||0); s.reag[id]-=t; n-=t; if(!n) break; } }
 function clean(){ const s=X.S(); for(const id in s.reag) if(!(s.reag[id]>0)) delete s.reag[id]; }
@@ -363,6 +377,7 @@ window.GATHERING={ R, TIER, REQ, RESPAWN, SKILLS, PARTS, CELL, HERBS, ORES:ORE_B
   update, targets, gather, skin, addCarcass, clearDungeon, partsFor, where, whereNamed, notePlace, reagentMention, biomesFor, pickHerb, planRun, suggest, count, stand, spendKey, clean, weight, bagHTML, sell, mill, iconURL, skillLv, level, xpFor, highlightFor,
   spawnHostile(kind,x,z){ try{ const m=SRD.makeMonster(kind); const g=critMesh(m); g.position.set(x,X.SW.heightAt(x,z),z); g.name='raid_'+kind; g.userData.sw=true; X.scene.add(g);
       const c={key:'raid_'+Date.now()+'_'+Math.random().toString(36).slice(2,6), kind, m, g, x, z, hx:x, hz:z, alive:true, ag:true, cd:0.8, hit:0, wt:0, tx:x, tz:z, critter:true, room:-1, raid:true}; crit.push(c); return c; }catch(e){ return null; } },
+  spendPlan,
   get nodes(){ return nodes; }, get crit(){ return crit; }, get carc(){ return carc; }, get act(){ return act; }, get run(){ return run; }, stats, ready, toolMesh,
   refresh(){ lastPC=null; regionKey=null; }, get cells(){ return cells; }, critMesh, genCell };
 })();

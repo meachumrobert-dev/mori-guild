@@ -217,7 +217,7 @@ function sealBuild(P, g, type){
 }
 function placeStructure(type, plot, seed, instant, crooked){
   const P=PLOTS[plot]; const g=W.buildStructure(type, seed); const y=W.height(P.x,P.z);
-  g.position.set(P.x,y,P.z); g.rotation.y=Math.atan2(-P.x,-P.z); if(crooked){ g.rotation.z=(seed%2?1:-1)*0.05; g.rotation.x=0.03; }
+  g.position.set(P.x,y,P.z); g.rotation.y=Math.atan2(-P.x,-P.z); g.rotation.x=0; g.rotation.z=0;
   scene.add(g); const b={type, plot, g, seed, crooked, done:!!instant, t:0, segs:[], circles:[]}; built.push(b);
   if(!instant){ g.position.y=y-(g.userData.h||3); g.visible=true; }
   else { const hit=sealBuild(P, g, type); b.segs=hit.segs; b.circles=hit.circles; }
@@ -320,9 +320,7 @@ function refreshFrame(){ SW.setFrame(curRegion(), atGuild()); SW.update(player.p
 function needOf(j){ return j.kind==='brew'?BREWS[j.what].need:j.kind==='forge'?FORGES[j.what].need:j.kind==='build'?W.STRUCTS[j.what].cost:{}; }
 function queueJob(kind, what, front){ if(kind==='seed'&&(jobs.some(j=>j.kind==='seed'&&+j.what===+what)||(curJob&&curJob.kind==='seed'&&+curJob.what===+what))){ log('Mori already has that region in her seed queue.'); return null; } const j={kind, what, id:S.nid++}; if(front) jobs.unshift(j); else jobs.push(j); renderJobs(); return j; }
 function haveOf(k){ if(k==='iron'){ const r=S.reag||{}; return (r.iron_ore||0)+(r.bog_iron_ore||0); } if(k.startsWith('r:')||k.startsWith('f:')) return GATHERING.count(k); return (S[k]||0)+(k==='herbs'||k==='ore'||k==='timber'?GATHERING.stand(k):0); } // v3.4: reagents stand in for the old generic counters
-function brewBill(need){ const parts=[]; for(const k in need||{}){ if(k==='herbs'){ let left=need[k]|0; const loose=Math.min(S.herbs|0, left); if(loose){ parts.push(loose+' herbs'); left-=loose; }
-    if(left&&window.GATHERING&&S.reag){ Object.keys(S.reag).filter(id=>GATHERING.R[id]&&GATHERING.R[id].fam==='herb'&&S.reag[id]>0).sort().forEach(id=>{ if(!left) return; const use=Math.min(S.reag[id]|0, left); if(use){ parts.push(use+' '+GATHERING.R[id].name); left-=use; } }); }
-    if(left) parts.push(left+' herbs'); } else parts.push((need[k])+' '+reagName(k)); } return parts.join(', ')||'nothing'; }
+function brewBill(need){ const parts=[]; for(const k in need||{}){ if((k==='herbs'||k==='ore'||k==='timber')&&window.GATHERING&&GATHERING.spendPlan){ GATHERING.spendPlan(k, need[k]).forEach(row=>{ parts.push(row.n+' '+row.name+(row.short?' (still short)':'')); }); } else parts.push((need[k])+' '+reagName(k)); } return parts.join(', ')||'nothing'; }
 function missing(need){ const m={}; for(const k in need){ const have=haveOf(k); if(have<need[k]) m[k]=need[k]-have; } return m; }
 function spend(need){ for(const k in need){ let n=need[k]; if(k==='iron'||k.startsWith('r:')||k.startsWith('f:')){ GATHERING.spendKey(k,n); continue; } const a=Math.min(S[k]||0,n); S[k]=(S[k]||0)-a; n-=a; if(n>0) GATHERING.spendKey(k,n); } GATHERING.clean(); }
 const YIELD=()=>2+(S.buffs.weedwake>0?1:0);
@@ -371,7 +369,8 @@ function finishJob(j){
     QUESTS.event('brew',j.what); log('Mori brewed '+(n>1?n+'× ':'a ')+r.label+' at the '+(window.STATIONS?STATIONS.potTier().label:'alchemy table')+' ✨'+(n>1?' (batch)':'')+(r.item.fx&&r.item.fx.heal?' It heals '+r.item.fx.heal+'.':'')+' Used '+brewBill(r.need)+'.'); }
   else if(j.kind==='cleanse'){ QUESTS.event('purge',3); const rep=CLAN.rep(j.side==='clan'?'clan':'kin',4); CLAN.rep('haven',1); log('✦ Mori: the '+(j.side==='clan'?'Clan raid':'Moonfang Kin')+' pushed the Coilblight back. Havenwall is '+CLAN.pct()+'% blighted.'); setTimeout(()=>addChat('mo',CLAN.pct()?'we cleansed some! the blight is '+CLAN.pct()+'% now. more?':'havenwall is clean! the wolves are howling.'),50); }
   else if(j.kind==='forge'){ const r=FORGES[j.what]; spend(r.need); const it=addItem(JSON.parse(JSON.stringify(r.item))); if(window.STATIONS){ STATIONS.stampDurability(it, STATIONS.forgeTier().id); STATIONS.gain('smithing',12); } QUESTS.event('forge',j.what); log('Grizzik: "'+GOB_LINES[Math.floor(Math.random()*GOB_LINES.length)]+'" — '+r.label+' added to your bag.'); }
-  else if(j.kind==='build'){ const b=j.b; b.done=true; b.g.position.y=W.height(b.g.position.x,b.g.position.z); const hit=sealBuild(PLOTS[b.plot], b.g, b.type); b.segs=hit.segs; b.circles=hit.circles;
+  else if(j.kind==='build'){ const b=j.b; b.done=true; b.g.rotation.x=0; b.g.rotation.z=0; b.g.position.y=W.height(b.g.position.x,b.g.position.z); const hit=sealBuild(PLOTS[b.plot], b.g, b.type); b.segs=hit.segs; b.circles=hit.circles;
+    nodes.slice().forEach(n=>{ if(Math.hypot(n.x-b.g.position.x,n.z-b.g.position.z)<6){ if(n.g) scene.remove(n.g); const i=nodes.indexOf(n); if(i>=0) nodes.splice(i,1); } });
     S.structs.push({type:b.type, plot:b.plot, seed:b.seed, crooked:b.crooked}); S.builds++; const ri=rankInfo(); log('Mori built a '+W.STRUCTS[b.type].label+'! Builder rank: '+ri.name+' — '+ri.line); ENG.talk&&setTimeout(()=>addChat('mo','i built a '+W.STRUCTS[b.type].label.toLowerCase()+'! the town is bigger now.'),50); }
   else if(j.kind==='seed'){ const id=+j.what; const before=stageOf(id); advanceRegion(id); const st=stageOf(id); if(st>before&&window.TREASURY) TREASURY.mintStage(st, PL.regionInfo(id).name); }
   else if(j.kind==='tf'){ const k=String(j.what).split('|')[0]; S.tfDone=(S.tfDone||0)+1; const nm=PL.regionInfo(j.plan?j.plan.region:curRegion()).name; log('✨ Mori finished: '+TF.KINDS[k].label+' in '+nm+'. The change is saved with this region.'); setTimeout(()=>addChat('mo',TF_DONE[k]||'done! the land is different now.'),50); }
@@ -396,7 +395,7 @@ function makeSuggestion(){
   if(mode==='world'&&CLAN.isSister(curRegion())&&CLAN.pct()>0&&!jobs.some(j=>j.kind==='cleanse')&&!(curJob&&curJob.kind==='cleanse')) return {kind:'cleanse', what:((S.sugN||0)%2?'clan':'kin')+'|'+curRegion(), why:'the Coilblight covers '+CLAN.pct()+'% of Havenwall'};
   S.sugN=(S.sugN||0)+1; if(S.sugN%3===0){ const t=tfSuggestion(); if(t) return t; } if(S.sugN%2===0||S.builds>=PLOTS.length-1){ const id=seedCandidate(); if(id>=0){ const st=stageOf(id); const inf=PL.regionInfo(id); return {kind:'seed', what:id, why:(st===0?'the world is still '+Math.round(100-programmedCount()/PL.COUNT*100)+'% unprogrammed void':'it is ready for '+STAGES[st+1].toLowerCase())+' — '+PL.BIOMES[inf.biome].name.toLowerCase()+', '+Math.round(PL.angle(PL.regionCenter(guildId),inf.c)*PL.RADIUS_KM)+' km from the Guild'}; } }
   const t=PLAN[S.planIdx%PLAN.length]; return {kind:'build', what:t, why:W.STRUCTS[t].desc+' (needs '+fmt(W.STRUCTS[t].cost)+')'}; }
-function showSuggestion(){ suggestion=makeSuggestion(); suggT=S.trust?14:9999; $('suggText').textContent='💡 I want to: '+jobLabel(suggestion)+' — '+suggestion.why+(S.trust?' (auto-approves in a moment — I trust me)':''); $('sugg').style.display='block'; }
+function showSuggestion(){ suggestion=makeSuggestion(); if(suggestion&&suggestion.kind==='seed'){ if(!S.seedLog) S.seedLog=[]; S.seedLog.push({t:Date.now(), id:+suggestion.what, note:jobLabel(suggestion)}); if(S.seedLog.length>40) S.seedLog.shift(); queueJob(suggestion.kind, suggestion.what); log('Mori seeded on her own: '+jobLabel(suggestion)+'. It is in the change log. Say "undo seed" to revert it.'); suggestion=null; $('sugg').style.display='none'; suggestCd=6; save(); return; } suggT=S.trust?14:9999; $('suggText').textContent='💡 I want to: '+jobLabel(suggestion)+' — '+suggestion.why+(S.trust?' (auto-approves in a moment — I trust me)':''); $('sugg').style.display='block'; }
 function acceptSuggestion(){ if(!suggestion) return; queueJob(suggestion.kind,suggestion.what); if(suggestion.kind==='build') S.planIdx++; addChat('mo','yay! '+jobLabel(suggestion).toLowerCase()+'. on it.'); suggestion=null; $('sugg').style.display='none'; suggestCd=6; }
 function declineSuggestion(){ if(suggestion&&suggestion.kind==='build') S.planIdx++; suggestion=null; $('sugg').style.display='none'; suggestCd=25; addChat('mo','ok. i will pull weeds instead.'); }
 $('suggOk').onclick=acceptSuggestion; $('suggNo').onclick=declineSuggestion;
@@ -427,6 +426,7 @@ function updateMori(dt){
   // status line
   let st; if(S.blue) st='OFF · blue room 💤 (tap Wake Mori)'; else if(curJob){ st=jobLabel(curJob)+(curJob.phase==='walk'?' — walking':curJob.phase==='wait'?' — waiting':' — working'); } else st='thinking about the town…';
   $('moriStatus').textContent=st+(jobs.length?' · '+jobs.length+' queued':''); $('moriBar').style.width=(curJob&&curJob.phase==='work'?Math.min(100,curJob.t/curJob.dur*100):0)+'%';
+  const mline=$('moriLine'); if(mline) mline.style.visibility=mode==='dungeon'?'hidden':'visible';
 }
 const lerpAngle=(a,b,t)=>{ let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI; return a+d*t; };
 
@@ -759,7 +759,7 @@ function sendChat(raw){ let v=(raw!=null?String(raw):$('chatIn').value).trim(); 
   for(const k in W.STRUCTS){ if(!asking&&s.includes('build')&&(s.includes(k)||s.includes(W.STRUCTS[k].label.toLowerCase()))){ queueJob('build',k); addChat('mo','ok i build a '+W.STRUCTS[k].label.toLowerCase()+'! added to my jobs.'); return; } }
   for(const k of ['timber','ore','herbs','weeds']) if(!asking&&s.includes(k)&&/(get|gather|mine|pick|pull|chop)/.test(s)){ queueJob('gather',k); addChat('mo','going to get '+k+'!'); return; }
   if(!asking&&/\b(remove|delete|take down)\b/.test(s)&&/\b(house|hut|tower|hall|build|last|it)\b/.test(s)){ removeLastBuild(); addChat('mo','taken down. say "put it back" if you want it again.'); return; }
-  if(!asking&&/\b(put it back|undo)\b/.test(s)){ restoreBuild(); addChat('mo','put back, if the plot was free.'); return; }
+  if(!asking&&/\bundo seed\b/.test(s)){ undoSeed(); addChat('mo','the last seeding is undone, if there was one.'); return; }
   for(const k in BREWS) if(!asking&&(s.includes(k)||(k==='clw'&&/heal/.test(s)))){ const br=BREWS[k]; queueJob('brew',k); addChat('mo','brewing '+br.label.toLowerCase()+'. that uses '+brewBill(br.need)+(br.opt?'. marigold is optional: '+brewBill(br.opt):'')+'.'); return; }
   if(!asking&&/\b(forge|smelt)\b/.test(s)&&window.GEAR){ if(/\bbronze\b/.test(s)){ const r=GEAR.smelt(S.reag||(S.reag={}), 'bronze'); addChat('mo', r.ok?'bronze bar is in the bag. copper and tin, done.':r.why); return; } if(/\bbrass\b/.test(s)){ const r=GEAR.smelt(S.reag||(S.reag={}), 'brass'); addChat('mo', r.ok?'brass bar is in the bag.':'need copper bars and a zinc bar.'); return; } }
   for(const k in FORGES) if(!asking&&/\b(forge|make|craft)\b/.test(s)&&new RegExp('\\b'+k+'\\b').test(s)){ queueJob('forge',k); addChat('mo','grizzik! we forge a '+FORGES[k].label.toLowerCase()+'.'); return; }
@@ -944,7 +944,7 @@ function bindVillage(root){
   root.querySelectorAll('[data-distill]').forEach(b=>b.onclick=()=>{ if(!window.RECIPES) return; const app=(root.querySelector('#alembic')||{}).value||'distillery'; const r=RECIPES.distill(S.reag, app); log(r.ok?'Distilled '+r.qty+' '+r.name+'.':r.why); save(); renderVillage('elderP'); });
   root.querySelectorAll('[data-taste]').forEach(b=>b.onclick=()=>{ const r=RECIPES.taste(S, b.dataset.taste); log(r.ok?(r.learned?'You taste '+r.learned+'. ('+r.era+')':'You already know what this '+r.era.toLowerCase()+' can tell you.'):r.why); save(); renderVillage('elderP'); });
 }
-$('bGlobe').onclick=()=>{ globeOpen?closeGlobe():openGlobe(); }; if($('bNewWorld')) $('bNewWorld').onclick=()=>{ document.body.classList.remove('menu'); newWorld(); }; $('bHelp').onclick=help; if($('bTablet')) $('bTablet').onclick=()=>openTablet(); if($('bCull')) $('bCull').onclick=()=>{ if(window.OCCLUSION){ OCCLUSION.stats.debug=!OCCLUSION.stats.debug; log(OCCLUSION.stats.debug?'Cull counts on.':'Cull counts off.'); } }; $('bReset').onclick=()=>{ if(confirm('Reset the Guild? This rolls a new world, with new road and bridge seeds. Your pack and place are cleared. Mori still knows you, and the Codex stays. Places, people, quests and claims from this world become a previous world. She will not treat them as if they are on the new map. Characters you made are kept.')){ rememberWorld(); if(window.SAVE) store.set(SAVE.MIND_KEY, SAVE.packReset(S)); window.__resetting=true; releaseBag(); store.del(SAVE_KEY); location.reload(); } };
+$('bGlobe').onclick=()=>{ globeOpen?closeGlobe():openGlobe(); }; if($('bNewWorld')) $('bNewWorld').onclick=()=>{ document.body.classList.remove('menu'); chooseWorld(); }; $('bHelp').onclick=help; if($('bTablet')) $('bTablet').onclick=()=>openTablet(); if($('bCull')) $('bCull').onclick=()=>{ if(window.OCCLUSION){ OCCLUSION.stats.debug=!OCCLUSION.stats.debug; log(OCCLUSION.stats.debug?'Cull counts on.':'Cull counts off.'); } }; $('bReset').onclick=()=>{ if(confirm('Reset the Guild? This rolls a new world, with new road and bridge seeds. Your pack and place are cleared. Mori still knows you, and the Codex stays. Places, people, quests and claims from this world become a previous world. She will not treat them as if they are on the new map. Characters you made are kept.')){ rememberWorld(); if(window.SAVE) store.set(SAVE.MIND_KEY, SAVE.packReset(S)); window.__resetting=true; releaseBag(); store.del(SAVE_KEY); location.reload(); } };
 if($('bForget')) $('bForget').onclick=()=>{ if(confirm('Forget everything? Mori\'s memory, what you have learned, and the Codex are erased, and the world resets. This cannot be undone.')){ window.__resetting=true; releaseBag(); store.del(SAVE_KEY); if(window.SAVE) store.del(SAVE.MIND_KEY); try{ localStorage.removeItem('mori_brain'); }catch(e){} location.reload(); } };
 function ensureTablet(){ if(!S.inv.some(i=>i.kind==='tablet')){ const tab={id:'obsidian_tablet', name:'Obsidian Tablet', cat:'Relic', kind:'tablet', value:2, end:'store', note:'A dark glassy tablet. The runes wait for a yes.'}; if(window.EFFECTS) EFFECTS.price(tab); S.inv.push(tab); } if(!S.tablet) S.tablet={approved:[]}; }
 let tabletDraft=null, tabletResult=null;
@@ -1136,7 +1136,7 @@ function ridePortal(id){ const fade=$('roadFade'); if(fade) fade.classList.add('
   setTimeout(()=>{ travelTo(id); save(); setTimeout(()=>{ if(fade) fade.classList.remove('on'); }, window.PORTALS?PORTALS.FADE_MS:700); }, wait); }
 function takeHive(t){ if(!S.reag) S.reag={}; S.reag.royal_honey=(S.reag.royal_honey||0)+1; log('The hive gives up a jar of Royal Ironwood Bee Honey.'); t.kind='spent'; save(); }
 function sitOn(t){ if(!t.sit){ log((t.verb||'Use')+': '+t.name+'. '+(t.flavor||'')); return; } player.sit={x:t.x,z:t.z,name:t.name}; player.pos.x=t.x; player.pos.z=t.z; log(t.name+'. '+(t.flavor||'')); }
-function worldTargets(){ const furn=(window.FURNITURE&&atGuild())?FURNITURE.targets('guild').map(t=>Object.assign({},t,{act:()=>sitOn(t)})):[]; return GATHERING.targets().concat(resourceTargets(),NPCS.targets(),CLAN.targets(),furn,baseWorldTargets()); }
+function worldTargets(){ const furn=(window.FURNITURE&&atGuild())?FURNITURE.targets('guild').map(t=>Object.assign({},t,{act:()=>sitOn(t)})):[]; const ship=(S.mode==='seedfall'&&window.SEEDFALL)?SEEDFALL.targets(S).map(t=>Object.assign({},t,{act:()=>shipAct(t)})):[]; return GATHERING.targets().concat(resourceTargets(),NPCS.targets(),CLAN.targets(),furn,ship,baseWorldTargets()); }
 function resourceTargets(){ return nodes.filter(n=>n.ready&&n.rid&&window.ORES&&ORES.kind(n.rid)).map(n=>({x:n.x,z:n.z,r:2.6,label:ORES.prompt(n.rid),tip:ORES.tip(n.rid),act:()=>gatherNode(n)})); }
 function gatherNode(n){ if(!n||!n.ready) return; const q=YIELD()+(n.type==='ore'&&S.outpost.goldPick?1:0); n.ready=false; n.depleted=true; n.crown.visible=false; n.stump.visible=true; if(n.label) n.label.visible=false; n.regrow=40; curTarget=null;
   if(n.rid&&window.ORES&&ORES.kind(n.rid)){ if(!S.reag) S.reag={}; S.reag[n.rid]=(S.reag[n.rid]||0)+q; if(window.SKILLS) SKILLS.use(S,'gathering','mining',1); log(ORES.gatherLine(n.rid, q, n.place, 'You')); return; }
@@ -1183,7 +1183,7 @@ function collide(p, r){
   if(mode!=='world') return;
   const extra=atGuild()?colliders:{circles:[],segs:[],boxes:[]};
   const F=SW.F&&SW.F.colliders?SW.F.colliders:{circles:[],segs:[],boxes:[]};
-  const world={circles:(extra.circles||[]).concat(F.circles||[]), segs:(extra.segs||[]).concat(F.segs||[]), boxes:(extra.boxes||[]).concat(F.boxes||[])};
+  const world={circles:(extra.circles||[]).concat(F.circles||[]), segs:(extra.segs||[]).concat(F.segs||[]), boxes:(extra.boxes||[]).concat(F.boxes||[]).concat((S.mode==='seedfall'&&window.SEEDFALL)?SEEDFALL.boxes():[])};
   if(window.COLLIDE) COLLIDE.resolve(p, r, world);
   p.x=Math.max(-2400,Math.min(2400,p.x)); p.z=Math.max(-2400,Math.min(2400,p.z));
 }
@@ -1228,6 +1228,7 @@ function updatePlayer(dt){
   player.pos.y=mode==='world'?groundY(player.pos.x,player.pos.z):0;
   // tavern floor/stage
   if(mode==='world'&&tav.userData.inside(player.pos.x,player.pos.z)) player.pos.y=Math.max(player.pos.y, tav.userData.floorY||0.15);
+  if(mode==='world'&&S.mode==='seedfall'&&window.SEEDFALL){ const fy=SEEDFALL.floorAt(player.pos.x, player.pos.z); if(fy!=null) player.pos.y=fy; }
   player.model.position.copy(player.pos); if(player.sit) player.model.position.y-=0.42; player.model.rotation.y=lerpAngle(player.model.rotation.y,player.face,Math.min(1,dt*12));
   syncAura();
   HERO.animate(player.model, clockT, moving?Math.min(1.4,len*(1+stats().speed)):0);
@@ -1261,6 +1262,7 @@ function updatePlayer(dt){
     const c=comps[i];
     const dx=p.x-c.pos.x, dz=p.z-c.pos.z, d=Math.hypot(dx,dz);
     c.pos.x=p.x; c.pos.z=p.z; c.hp=p.hp; c.max=p.max; c.cd=p.cd; c.healCd=p.healCd; c.buffCd=p.buffCd; c.spellCd=p.spellCd; c.bless=p.bless; c.target=p.target; c.stuck=p.stuck||0;
+    if(mode==='world'){ const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>10){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); c.pos.x=slot.x; c.pos.z=slot.z; } }
     c.pos.y=mode==='world'?groundY(c.pos.x,c.pos.z):0;
     c.model.position.copy(c.pos);
     if(d>0.02) c.model.rotation.y=lerpAngle(c.model.rotation.y, Math.atan2(dx,dz), Math.min(1,dt*10));
@@ -1316,16 +1318,24 @@ function enterDungeon(o){ o=o&&o.ret?o:null;
   if(crOpen) return; dunRet=o?o.ret:null; dunName=o?o.name:'The Undercroft'; closeModal(); document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open'));
   GATHERING.clearDungeon(); mode='dungeon'; LORE.unlockFlag('enter_dungeon'); mobs=[]; chests=[]; dunLvl=1+S.clears+(o?o.lvl:0);
   let DS0=S.dun[dunName]; const layoutSeed=(DS0&&DS0.layoutSeed)||((S.seed||'mori')+'|'+(dunName||'undercroft'));
-  const themeId=(DS0&&DS0.theme)||(window.DUNGEONS?DUNGEONS.pick(layoutSeed):'crypt');
-  const spec=window.DUNGEONS?DUNGEONS.plan(layoutSeed, themeId):null;
-  dun=W.buildDungeon(spec); if(spec){ dun.theme=spec.theme; }
+  if(!S.dunLibrary) S.dunLibrary={};
+  const known=S.dunLibrary[layoutSeed];
+  const returning=!!known&&!DS0;
+  const salt=returning&&known.salt?known.salt:layoutSeed;
+  const themeId=(DS0&&DS0.theme)||(known&&known.theme)||(window.DUNGEONS?DUNGEONS.pick(layoutSeed):'crypt');
+  const party=charLevel();
+  const run=window.DUNGEONS&&DUNGEONS.rollRun?DUNGEONS.rollRun(party, returning?salt:(layoutSeed+'|first')):{rooms:8, el:party, size:'large'};
+  const roomN=DS0&&DS0.rooms?DS0.rooms:(known&&known.rooms?known.rooms:run.rooms);
+  const spec=window.DUNGEONS?DUNGEONS.plan(layoutSeed, themeId, {rooms:roomN}):null;
+  if(spec&&returning) spec.encounters=DUNGEONS.roster(spec.theme, spec.rooms.length, salt);
+  dun=W.buildDungeon(spec); if(spec){ dun.theme=spec.theme; } dun.layoutSeed=layoutSeed;
   const plan=(dun.encounters&&dun.encounters.length)?dun.encounters:[[0,['direrat','direrat']],[1,['skeleton','skeleton','direrat']],[2,['zombie','skeleton','zombie']],[3,['grayooze']]];
   const tmplFor=k=>{ if(k==='grayooze'||k===(spec&&spec.theme&&spec.theme.boss)) return Math.random()<0.6?['halffiend','undead','fiendish'][SRD.rnd(3)-1]:'none'; if(Math.random()>0.35) return 'none';
     const opts=k==='direrat'?['fiendish','celestial','halffiend','zombie']:['fiendish','undead','halffiend','celestial']; return opts[SRD.rnd(opts.length)-1]; };
   // v3.2: progress is kept on retreat — slain foes stay slain, opened chests stay open, until the dungeon is cleared through the portal
-  let DS=S.dun[dunName]; const resume=!!DS; if(!DS) DS=S.dun[dunName]={tm:[], dead:[], open:[], rested:false, lvl:dunLvl, theme:themeId, layoutSeed:layoutSeed}; else dunLvl=Math.max(dunLvl,DS.lvl||dunLvl);
+  let DS=S.dun[dunName]; const resume=!!DS; if(!DS) DS=S.dun[dunName]={tm:[], dead:[], open:[], rested:false, lvl:dunLvl, theme:themeId, layoutSeed:layoutSeed, rooms:spec?spec.rooms.length:8, el:run.el}; else dunLvl=Math.max(dunLvl,DS.lvl||dunLvl);
   const lastRoom=dun.rooms.length-1;
-  let mi=0; plan.forEach(([ri,list])=>{ const r=dun.rooms[ri]; if(!r) return; list.forEach((k,i)=>{ const idx=mi++; if(!SRD.MONSTERS[k]) return; if(DS.tm[idx]==null) DS.tm[idx]=tmplFor(k); const made=SRD.makeMonster(k,DS.tm[idx]); if(ri===lastRoom) made.boss=true; const party=charLevel(); const el=party+Math.floor(ri/4); const m=SRD.scaleToParty?SRD.scaleToParty(made, el, party):made; const g=W.creatureMesh(m);
+  let mi=0; plan.forEach(([ri,list])=>{ const r=dun.rooms[ri]; if(!r) return; list.forEach((k,i)=>{ const idx=mi++; if(!SRD.MONSTERS[k]) return; if(DS.tm[idx]==null) DS.tm[idx]=tmplFor(k); const made=SRD.makeMonster(k,DS.tm[idx]); if(ri===lastRoom) made.boss=true; const m=SRD.scaleToParty?SRD.scaleToParty(made, run.el, party):made; const g=W.creatureMesh(m);
     const a=dun.tw(r.x0+1+SRD.rnd(Math.max(1,r.x1-r.x0-2)), r.y0+1+SRD.rnd(Math.max(1,r.y1-r.y0-2))); if(ri===lastRoom){ a[0]=dun.center(r)[0]; a[1]=dun.center(r)[1]; }
     const dead=DS.dead.includes(idx); g.position.set(a[0],0,a[1]); g.visible=!dead; dun.scene.add(g); mobs.push({m, g, x:a[0], z:a[1], cd:1+Math.random(), alive:!dead, room:ri, hit:0, idx, ag:false}); }); });
   const chestPlan=(dun.chestPlan&&dun.chestPlan.length)?dun.chestPlan:[{room:1,big:false},{room:2,big:false},{room:lastRoom,big:true}];
@@ -1353,12 +1363,12 @@ function zeroReturn(){ const keep=S.inv.some(i=>i.equipped&&i.fx&&i.fx.zeroKeep)
 function dungeonTargets(){ const t=GATHERING.targets(); chests.forEach(c=>{ if(!c.open) t.push({x:c.x,z:c.z,r:2.2,label:(c.big?'💎 Boss chest':'📦 Loot chest')+' — roll d%',act:()=>openChest(c)}); });
   (dun.camps&&dun.camps.length?dun.camps:(dun.camp?[dun.camp]:[])).forEach(c=>t.push({x:c.x,z:c.z,r:2.6,label:(S.dun[dunName]||{}).rested?'🔥 Campfire (used this visit)':(hunted()?'🔥 Campfire (foes are still hunting)':'🔥 Rest at the campfire (full heal, once this visit)'),act:restAtCamp}));
   t.push({x:dun.exitAt[0],z:dun.exitAt[1],r:2.6,label:dunRet?'🪜 Climb back out':'🪜 Climb back to the Guild',act:()=>leaveDungeon('You climb out of the Undercroft.')});
-  if(!mobs.some(m=>m.alive&&m.m.boss)) t.push({x:dun.portalAt[0],z:dun.portalAt[1],r:2.4,label:'🌀 Portal home (cleared!)',act:()=>{ S.clears++; delete S.dun[dunName]; S.hp=stats().maxHp; leaveDungeon(dunName+' cleared! Level up: you are now level '+charLevel()+' ('+S.hp+' HP). Dungeons feel deeper next time (treasure level '+treasureLevel()+').'); }});
+  if(!mobs.some(m=>m.alive&&m.m.boss)) t.push({x:dun.portalAt[0],z:dun.portalAt[1],r:2.4,label:'🌀 Portal home (cleared!)',act:()=>{ S.clears++; if(!S.dunLibrary) S.dunLibrary={}; const key=dun.layoutSeed||((S.seed||'mori')+'|'+dunName); S.dunLibrary[key]={theme:dun.theme&&dun.theme.id, rooms:dun.rooms.length, salt:key+'|run|'+(S.clears)}; if(window.LETTERS) LETTERS.unseal(S); delete S.dun[dunName]; S.hp=stats().maxHp; leaveDungeon(dunName+' cleared! Level up: you are now level '+charLevel()+' ('+S.hp+' HP). Dungeons feel deeper next time (treasure level '+treasureLevel()+').'); }});
   return t; }
 function openChest(c){ if(c.big&&mobs.some(m=>m.alive&&m.m.boss)){ const boss=mobs.filter(m=>m.alive&&m.m.boss)[0]; log((boss?boss.m.name:'The guardian')+' guards the boss chest. Defeat it first!'); return; }
   if(!c.big&&mobs.some(m=>m.alive&&m.room===c.room)){ log('Clear the room before looting!'); return; }
   c.open=true; c.g.userData.lid.rotation.x=-1.9; dunSaveState(); const n=c.big?3:1; const res=[]; for(let i=0;i<n;i++) res.push(lootRoll(treasureLevel()+(c.big?1:0)));
-  const got=res.map(t=>takeTreasure(t)); const bonus=walkUnlock(); showRoll(res[0].roll,'d% '+res[0].rolls.join(' → ')+' · '+res[0].name,'crit');
+  const got=res.map(t=>takeTreasure(t)); if(window.LETTERS){ const note=LETTERS.fromChest(S); if(note) got.push(note.name); } const bonus=walkUnlock(); showRoll(res[0].roll,'d% '+res[0].rolls.join(' → ')+' · '+res[0].name,'crit');
   modal('<h3>'+(c.big?'💎 Boss chest':'📦 Loot chest')+'</h3><div class="small">Random treasure, SRD-style d% tables (character level '+charLevel()+', treasure level '+treasureLevel()+(c.big?' · boss roll '+(treasureLevel()+1):'')+')</div>'+res.map(rollHtml).join('')+'<div class="small">Also found: '+bonus+'</div><div class="small">Added to bag: '+got.join(', ')+'</div>'); save(); }
 let atkCd=0;
 /* Mori Templates: a weapon carrying SRD spells throws a flame / bolt stream at the target (cosmetic only; the d20 roll is unchanged) */
@@ -1645,10 +1655,62 @@ function adoptWorld(next){ if(!window.NEWWORLD) return; NEWWORLD.install(S, next
   if(!S.roadSeed) S.roadSeed=S.seed+':road'; if(!S.bridgeSeed) S.bridgeSeed=S.seed+':bridge';
   PL.setSeed(S.seed||'mori'); guildId=PL.startRegion(); if(!S.worlds) S.worlds={}; WD(); S.at=null; SW.globe.G.sel=guildId; try{ SW.globe.build(); }catch(e){} globeDirty=false;
   bindSeeds();
-  if(S.greet) addChat('mo', S.greet); log(S.greet||'The world is set.'); travelTo(guildId, true); try{ refreshFrameAt(); }catch(e){ log('The ground layer stumbled. A lit floor stays under you.'); } if(globeOpen) renderSeedPanel(); }
-function newWorld(v){ if(!window.NEWWORLD) return; const typed=String(v||'').trim();
+  if(S.greet) addChat('mo', S.greet); log(S.greet||'The world is set.'); travelTo(guildId, true); try{ refreshFrameAt(); }catch(e){ log('The ground layer stumbled. A lit floor stays under you.'); } if(S.mode==='seedfall'&&window.SEEDFALL&&!(S.ship&&S.ship.away)) SEEDFALL.enter(scene, T, S, player, groundY); if(globeOpen) renderSeedPanel(); }
+function undoSeed(){ const row=(S.seedLog||[]).pop(); if(!row){ log('Nothing seeded to undo.'); return; }
+  if(row.home&&row.home.seed&&window.NEWWORLD){ if(S.ship) S.ship.away=null; const r=NEWWORLD.apply(S, row.home.seed, {confirm:true, roadSeed:row.home.roadSeed, bridgeSeed:row.home.bridgeSeed}); if(r.ok) adoptWorld(r.save); log('Reverted the away seeding.'); return; }
+  const w=WD(); const cur=w.reg[row.id]|0; if(cur>0) w.reg[row.id]=cur-1; log('Reverted the last seeding ('+(row.note||row.id)+').'); if(row.id===curRegion()) refreshFrame(); save(); }
+function shipAct(t){
+  if(!window.SEEDFALL) return;
+  if(t.kind==='lift'){ const p=SEEDFALL.deck(t.deck); player.pos.x=p.x; player.pos.z=p.z; log('Lift to '+t.label); return; }
+  if(t.kind==='codex'){ const pages=SEEDFALL.pages(); modal('<h3>Ship codex</h3>'+pages.map(p=>'<p><b>'+p.title+'</b> <span class="small">'+p.tag+'</span></p><div class="small">'+p.body+'</div>').join('')); return; }
+  if(t.kind==='mori'){ addChat('mo', SEEDFALL.voice(S.skin, t.deck)); return; }
+  if(t.kind==='launch'){ launchShuttle(); return; }
+  if(t.kind==='return'){ returnShuttle(); return; }
+  if(t.kind==='colony'){ dropColony(); return; }
+  if(t.kind==='supplies'){ const s=S.ship||{}; modal('<h3>Supplies</h3><p>Food '+Math.round(s.food||0)+' · Water '+Math.round(s.water||0)+' · Fuel '+Math.round(s.fuel||0)+' · Ore '+Math.round(s.ore||0)+'</p>'); return; }
+}
+function launchShuttle(){
+  if(!window.NEWWORLD||!window.SEEDFALL) return;
+  if(!S.ship) S.ship=SEEDFALL.freshSupplies();
+  if((S.ship.fuel||0)<5){ log('Not enough fuel to launch.'); return; }
+  const home={seed:S.seed, roadSeed:S.roadSeed, bridgeSeed:S.bridgeSeed};
+  const picked=NEWWORLD.roll();
+  if(!S.seedLog) S.seedLog=[];
+  S.seedLog.push({t:Date.now(), id:'shuttle', note:'Away mission '+picked.seed, home:home});
+  S.ship.fuel-=5; S.ship.away={home:home, seed:picked.seed};
+  const r=NEWWORLD.apply(S, picked.seed, {confirm:true, roadSeed:picked.roadSeed, bridgeSeed:picked.bridgeSeed});
+  if(!r.ok){ S.ship.away=null; log(r.why||'The shuttle stayed docked.'); return; }
+  adoptWorld(r.save); log('Away mission on '+picked.seed+'. The return shuttle is behind you.');
+}
+function returnShuttle(){
+  const away=S.ship&&S.ship.away; if(!away||!away.home){ if(window.SEEDFALL) SEEDFALL.enter(scene, T, S, player, groundY); return; }
+  S.ship.food=(S.ship.food||0)+6; S.ship.water=(S.ship.water||0)+4; S.ship.ore=(S.ship.ore||0)+3;
+  const home=away.home; S.ship.away=null;
+  const r=NEWWORLD.apply(S, home.seed, {confirm:true, roadSeed:home.roadSeed, bridgeSeed:home.bridgeSeed});
+  if(!r.ok){ log(r.why||'The return shuttle could not lock the old seed.'); return; }
+  adoptWorld(r.save); log('Back aboard. Supplies came up with you.');
+}
+function dropColony(){
+  if(!S.ship) return; if(!S.ship.colonies) S.ship.colonies=[];
+  if(S.ship.colonies.some(c=>c.seed===S.seed)){ log('A colony already sits on this seed.'); return; }
+  S.ship.colonies.push({seed:S.seed, name:'Landing '+(S.ship.colonies.length+1)});
+  if(!S.seedLog) S.seedLog=[]; S.seedLog.push({t:Date.now(), id:'colony', note:'Colony on '+S.seed});
+  log('Colony marked on '+S.seed+'. It is in the change log.'); save();
+}
+function chooseWorld(){
+  modal('<h3>New world</h3><p>Classic stays in the guild realm. Seedfall boards the colony ship. Old saves with no choice stay Classic.</p><div class="row"><button id="pickClassic">Classic</button><button id="pickSeed">Seedfall</button></div>', card=>{
+    const classic=card.querySelector('#pickClassic'); if(classic) classic.onclick=()=>{ closeModal(); S.mode='classic'; newWorld(); };
+    const seed=card.querySelector('#pickSeed'); if(seed) seed.onclick=()=>{
+      card.innerHTML='<h3>Seedfall skin</h3><p>Same decks and the same missions. Only the meshes and the names change.</p><div class="row"><button id="skinSci">Sci-fi</button><button id="skinFan">Fantasy</button></div>';
+      card.querySelector('#skinSci').onclick=()=>{ closeModal(); newWorld(null,{mode:'seedfall', skin:'scifi'}); };
+      card.querySelector('#skinFan').onclick=()=>{ closeModal(); newWorld(null,{mode:'seedfall', skin:'fantasy'}); };
+    };
+  });
+}
+function newWorld(v, opt){ if(!window.NEWWORLD) return; opt=opt||{}; const typed=String(v||'').trim();
   const picked=typed?NEWWORLD.replay(Object.assign({seed:typed}, recall(typed)||{})):NEWWORLD.roll();
   if(!confirm((typed?'Replay "':'New world "')+picked.seed+'"? Your pack, skills, and gold stay. This world is backed up. The roads and bridges get their own seeds. Mori still builds in front of you.')) return;
+  if(opt.mode){ S.mode=opt.mode; S.skin=opt.skin||'scifi'; if(S.mode==='seedfall'&&window.SEEDFALL&&!S.ship) S.ship=SEEDFALL.freshSupplies(); }
   rememberWorld();
   const r=NEWWORLD.apply(S, picked.seed, {confirm:true, roadSeed:picked.roadSeed, bridgeSeed:picked.bridgeSeed}); if(!r.ok){ log(r.why||'The new world was not made.'); return; } adoptWorld(r.save); }
 function revertWorld(){ if(!window.NEWWORLD) return; if(!S.worldBackup){ log('There is no backed-up world to restore.'); return; }
@@ -1696,7 +1758,7 @@ function tickMarch(){
   marchers=[];
 }
 let phaseN=0;
-function step(dt){ phaseN++; const heavy={plan:window.POWER?POWER.framePlan(phaseN):{world:true,audio:true,build:true,chunk:4,bgMs:1.5}}; if(window.TWOSPEED&&heavy.plan.bgMs!=null) TWOSPEED.budget=heavy.plan.bgMs;
+function step(dt){ if(S.mode==='seedfall'&&S.ship&&window.SEEDFALL) SEEDFALL.tick(S.ship, dt); phaseN++; const heavy={plan:window.POWER?POWER.framePlan(phaseN):{world:true,audio:true,build:true,chunk:4,bgMs:1.5}}; if(window.TWOSPEED&&heavy.plan.bgMs!=null) TWOSPEED.budget=heavy.plan.bgMs;
   crewFxTick(dt);
   mtClock+=dt; if(window.MT&&MT.on) MT.update(mtClock); // flame frames stay on the render clock; new audio buffers do not
   clockT+=dt; updateCrafting(dt); if(window.EFFECTS) EFFECTS.tick(S.buffs, dt); else { for(const k in S.buffs){ S.buffs[k]-=dt; if(S.buffs[k]<=0) delete S.buffs[k]; } } if(window.HERBAL) HERBAL.tickHots(dt); /* auto-apply salve (no roll) when HP < 40% and a salve is on the hotbar */ if(window.HERBAL&&S.hotbar&&S.hotbar.salve!==false){ const st=stats(); if(S.hp<st.maxHp*0.4&&S.hp>0&&!(S.hots&&S.hots.length)){ const sv=HERBAL.pickHotbar('salve'); if(sv) HERBAL.useHealItem(sv); } } atkCd=Math.max(0,atkCd-dt);
@@ -1807,6 +1869,7 @@ setTownVisible(atGuild()); SW.update(player.pos.x,player.pos.z,999);
 (S.jobs||[]).forEach(j=>{ if(j&&j.kind&&j.what) jobs.push({kind:j.kind,what:j.what,id:S.nid++}); });
 if(!store.get(SAVE_KEY)) setTimeout(help,400);
 addEventListener('beforeunload',()=>{ if(window.__resetting) return; tfFinishCur(); save(); }); document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(window.__resetting) return; tfFinishCur(); if(window.IDLEBUILD) IDLEBUILD.stampSeen(); save(); } else { if(window.IDLEBUILD) IDLEBUILD.stampSeen(); } });
+if(S.mode==='seedfall'&&window.SEEDFALL){ try{ SEEDFALL.enter(scene, T, S, player, groundY); }catch(e){ console.error(e); } }
 requestAnimationFrame(frame);
 
 /* test hook */
