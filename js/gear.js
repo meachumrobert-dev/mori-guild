@@ -49,8 +49,8 @@ function slotOf(it){
   if(!it) return null;
   const n=String(it.name||'').toLowerCase();
   if(it.kind==='weapon') return weaponOf(it.name).ranged?'ranged':'main';
+  if(it.kind==='ring'||(it.kind!=='shield'&&/ring/.test(n)&&!/force shield/.test(n))) return 'ring';
   if(it.kind==='shield'||/force shield/.test(n)) return 'off';
-  if(it.kind==='ring'||/ring/.test(n)) return 'ring';
   if(/helm|hat|crown|circlet/.test(n)) return 'head';
   if(/goggle|lens|eye/.test(n)) return 'eyes';
   if(/amulet|necklace|periapt/.test(n)) return 'neck';

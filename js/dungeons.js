@@ -39,19 +39,21 @@ function carve(grid,x0,y0,x1,y1){
   const ya=Math.max(1,Math.min(y0,y1)), yb=Math.min(H-2,Math.max(y0,y1));
   for(let y=ya;y<=yb;y++) for(let x=xa;x<=xb;x++) grid[y][x]=0;
 }
-function plan(seed, themeId){
+function plan(seed, themeId, opt){
   seed=String(seed==null?'mori':seed);
+  opt=opt||{};
+  const roomN=Math.max(3, Math.min(8, opt.rooms||8));
   const theme=themeById(themeId||pick(seed));
-  const Wt=28, Ht=96;
+  const Wt=28, Ht=roomN>=8?96:roomN*11+12;
   const grid=[]; for(let y=0;y<Ht;y++) grid.push(new Array(Wt).fill(1));
   const rooms=[];
   let y=Ht-5;
-  for(let i=0;i<8;i++){
-    const wide=i===0||i===7;
+  for(let i=0;i<roomN;i++){
+    const wide=i===0||i===roomN-1;
     const w=wide?11:8, h=wide?8:7;
     const x0=(i%2===0)?3:(Wt-3-w);
-    const y1=y, y0=y-h+1;
-    rooms.push({x0:x0, y0:y0, x1:x0+w-1, y1:y1, name:theme.rooms[i]});
+    const y1=y, y0=Math.max(2, y-h+1);
+    rooms.push({x0:x0, y0:y0, x1:x0+w-1, y1:y1, name:theme.rooms[i]||theme.rooms[theme.rooms.length-1]});
     carve(grid,x0,y0,x0+w-1,y1);
     if(i){
       const prev=rooms[i-1];
@@ -66,6 +68,7 @@ function plan(seed, themeId){
   }
   const camps=[];
   [2,5].forEach(i=>{
+    if(i>=rooms.length) return;
     const r=rooms[i];
     const left=r.x0<Wt/2;
     const cx=left?r.x1+1:r.x0-3;
@@ -74,16 +77,32 @@ function plan(seed, themeId){
     carve(grid,left?r.x1:cx+2,cy+1,left?cx:r.x0,cy+1);
     camps.push([cx+1, cy+1]);
   });
-  const chests=[{room:1,big:false},{room:3,big:false},{room:5,big:false},{room:6,big:false},{room:7,big:true}];
-  const encounters=rooms.map((r,i)=>{
-    if(i===rooms.length-1) return [i,[theme.boss]];
-    const band=theme.bands[Math.min(theme.bands.length-1, Math.floor(i*theme.bands.length/ (rooms.length-1)))];
-    const n=i===0?2:(i>4?3:2);
-    const list=[];
-    for(let k=0;k<n;k++) list.push(band[hash(seed+'|'+i+'|'+k)%band.length]);
-    return [i,list];
-  });
+  const last=rooms.length-1;
+  const chests=[{room:1,big:false},{room:3,big:false},{room:5,big:false},{room:6,big:false}].filter(c=>c.room<last).concat([{room:last,big:true}]);
+  const encounters=roster(theme, rooms.length, seed);
   return {theme:theme, Wt:Wt, Ht:Ht, grid:grid, rooms:rooms, camps:camps, chests:chests, encounters:encounters};
+}
+function rollRun(party, salt){
+  party=party|0||1;
+  salt=String(salt==null?'run':salt);
+  const ru=unit(hash(salt+'|rooms')), eu=unit(hash(salt+'|el'));
+  if(party<=4) return {rooms:3+Math.floor(ru*3), el:party+Math.floor(eu*2), size:'small'};
+  const rooms=5+Math.floor(ru*4);
+  return {rooms:rooms, el:party+2+Math.floor(eu*5), size:rooms>=7?'large':'medium'};
+}
+function roster(theme, n, salt){
+  theme=typeof theme==='string'?themeById(theme):(theme||THEMES[0]);
+  const rooms=n||8;
+  const out=[];
+  for(let i=0;i<rooms;i++){
+    if(i===rooms-1){ out.push([i,[theme.boss]]); continue; }
+    const band=theme.bands[hash(String(salt)+'|band|'+i)%theme.bands.length];
+    const count=2+(hash(String(salt)+'|n|'+i)%2);
+    const list=[];
+    for(let k=0;k<count;k++) list.push(band[hash(String(salt)+'|m|'+i+'|'+k)%band.length]);
+    out.push([i,list]);
+  }
+  return out;
 }
 function walkable(plan){
   const g=plan.grid, H=g.length, W=g[0].length;
@@ -102,6 +121,6 @@ function walkable(plan){
   const camps=plan.camps.every(c=>seen[c[1]]&&seen[c[1]][c[0]]);
   return rooms&&camps;
 }
-root.DUNGEONS={THEMES, pick, themeById, plan, walkable, hash};
+root.DUNGEONS={THEMES, pick, themeById, plan, rollRun, roster, walkable, hash};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.DUNGEONS;
 })(typeof window!=='undefined'?window:globalThis);

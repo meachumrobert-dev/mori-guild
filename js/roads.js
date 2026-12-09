@@ -127,13 +127,13 @@ function lay(seg, opt){
 }
 /* One opaque ribbon, tops facing up. Shoulders are vertex colors on that
    same surface, so a camera on the left and the right see the same road. */
-const MAT={transparent:false, opacity:1, depthWrite:true, side:'front', polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2, lift:LIFT};
+const MAT={transparent:false, opacity:1, depthWrite:true, side:'front', polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1, lift:LIFT};
 function ribbon(points, opt){
   opt=opt||{};
   const half=opt.half==null?HALF:opt.half;
   const lift=opt.lift==null?LIFT:opt.lift;
   const pos=[], col=[], idx=[], nor=[];
-  const dirt=[0.45,0.36,0.24], edge=[0.34,0.46,0.26];
+  const dirt=[0.42,0.34,0.22], edge=[0.36,0.32,0.22];
   const across=[[-1,edge],[-0.42,dirt],[0,dirt],[0.42,dirt],[1,edge]];
   const span=across.length;
   for(let i=0;i<points.length;i++){
