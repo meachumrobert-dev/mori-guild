@@ -273,8 +273,20 @@ function liveOf(id){ return live.find(n=>n.d.id===id&&present(n)); }
 function posOf(n){ if(n.d.existing==='grizzik'){ const st=X.STATIONS.forge; return {x:st.x-1.5, z:st.z}; } return {x:n.x, z:n.z}; }
 function nearest(r){ const p=X.player.pos; let best=null, bd=r||3.2; live.forEach(n=>{ if(!present(n)) return; const q=posOf(n), d=Math.hypot(q.x-p.x,q.z-p.z); if(d<bd){ bd=d; best=n; } }); return best; }
 function targets(){ const out=[]; if(!X||X.mode()!=='world') return out; live.forEach(n=>{ if(!present(n)||n.d.id==='brakka') return; /* Brakka keeps her shop target (demonclan); 💬 Talk or the shop's Talk button opens her chat */ const asleep=phaseAt(n.d,hour())==='sleep'&&n.d.id!=='grizzik';
-  out.push({get x(){ return posOf(n).x; }, get z(){ return posOf(n).z; }, r:2.4, npc:n.d.id, label:'💬 Talk to '+n.d.name+' · '+n.d.role+(asleep?' (asleep)':''), act:()=>X.openNpc(n.d.id)}); }); return out; }
+  out.push({get x(){ return posOf(n).x; }, get z(){ return posOf(n).z; }, r:2.4, kind:'talk', npc:n.d.id, label:'💬 Talk to '+n.d.name+' · '+n.d.role+(asleep?' (asleep)':''), act:()=>X.openNpc(n.d.id)}); }); return out; }
+function pickPrompt(list, x, z){
+  const near=[];
+  (list||[]).forEach(t=>{
+    const d=Math.hypot((t.x||0)-x, (t.z||0)-z);
+    if(d<(t.r==null?3:t.r)) near.push({t:t, d:d});
+  });
+  const station=near.filter(n=>n.t.kind==='station'||n.t.kind==='hall'||/Buy Potion|Item Creation Bench|Guild Hall \(rest|Alchemy table|Grizzik at the forge|Enchanting|Loot chest|Boss chest|Enter the Undercroft/.test(n.t.label||''));
+  const pool=station.length?station:near.filter(n=>n.t.kind!=='talk');
+  const use=pool.length?pool:near;
+  use.sort((a,b)=>a.d-b.d);
+  return use.length?use[0].t:null;
+}
 function counts(){ const by={guild:0,bard:0,clan:0,haven:0}; DEFS.forEach(d=>by[d.home]++); return {total:DEFS.length, by, live:live.length}; }
-window.NPCS={ DEFS, turnPhrase, init(o){ X=o; vmat=new T.MeshLambertMaterial({vertexColors:true}); buildGuild(); }, siteHook, update, targets, nearest, byId, liveOf, present, posOf, phaseAt:(id,h)=>phaseAt(BYID[id],h==null?hour():h), hour, counts,
+window.NPCS={ DEFS, turnPhrase, pickPrompt, init(o){ X=o; vmat=new T.MeshLambertMaterial({vertexColors:true}); buildGuild(); }, siteHook, update, targets, nearest, byId, liveOf, present, posOf, phaseAt:(id,h)=>phaseAt(BYID[id],h==null?hour():h), hour, counts,
   npcReply:(npc,text,state)=>brain(npc,text,state), scriptedReply:npcReply, setBrain(fn){ brain=typeof fn==='function'?fn:npcReply; }, get live(){ return live; }, RX };
 })();

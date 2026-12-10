@@ -29,6 +29,7 @@ function chunkVoid(ix,iz){
   // a tile that still touches programmed land keeps a mesh, so the border can ramp down instead of a cliff
   for(let a=0;a<=1;a++) for(let b=0;b<=1;b++) if(stageOf(regionAtLocal((ix+a)*CH,(iz+b)*CH))!==0) return false;
   return true; }
+function isVoidAt(x,z){ return chunkVoid(Math.floor(x/CH),Math.floor(z/CH)); }
 /* One height function of world metres. Two chunks that share an edge vertex both call it at that
    same (x, z), so the sample matches. Elevation is the planet noise at the vertex. Biome color and
    roughness sit on a global 32 m lattice and smoothstep across it, so a cell edge does not crease.
@@ -351,7 +352,7 @@ function layRoadWorks(id, A){
   F.bridges=[]; F.curve=[];
   const placed=[];
   F.roads.slice(0,3).forEach((seg,i)=>{
-    const built=ROADS.build([seg], heightAt, {seaY:F.seaY, step:16, sway:26, cap:36, gap:6, tech:F.stage>=4?2:0, roadSeed:roadSeed+'|'+id+'|'+i, bridgeSeed:bridgeSeed+'|'+id+'|'+i, id:()=>'road-'+id+'-'+i});
+    const built=ROADS.build([seg], heightAt, {seaY:F.seaY, step:32, sway:26, cap:12, gap:6, tech:F.stage>=4?2:0, roadSeed:roadSeed+'|'+id+'|'+i, bridgeSeed:bridgeSeed+'|'+id+'|'+i, id:()=>'road-'+id+'-'+i});
     built.meshes.forEach(spec=>{
       if(spec.kind==='ribbon'){
         const rib=roadRibbon(spec); if(rib){ rib.userData.road=spec.id; siteRoot.add(rib); placed.push(spec); }
@@ -472,7 +473,7 @@ function buildSite(){
     plan.farms.forEach(f=>F.targets.push({x:f.x,z:f.z,r:3.2,label:'🌾 '+f.crop+' · water probe '+f.waterM+' m · haul '+f.haul+' m',kind:'farm'}));
   }
   const lanes=F.roads.slice(mains.length);
-  if(lanes.length&&window.ROADS){ const built=ROADS.build(lanes, heightAt, {step:6, cap:40, sway:8, gap:100, seaY:F.seaY, roadSeed:roadSeed+'|lane|'+id, bridgeSeed:bridgeSeed+'|lane|'+id, id:(s,i)=>'lane-'+id+'-'+i});
+  if(lanes.length&&window.ROADS){ const built=ROADS.build(lanes, heightAt, {step:18, cap:14, sway:8, gap:100, seaY:F.seaY, roadSeed:roadSeed+'|lane|'+id, bridgeSeed:bridgeSeed+'|lane|'+id, id:(s,i)=>'lane-'+id+'-'+i});
     built.meshes.forEach(spec=>{ if(spec.kind==='ribbon'){ const rib=roadRibbon(spec); if(rib) siteRoot.add(rib); } }); }
   // city-state
   if(st>=4){ const cs=P.cityState(id,opt.guildId()); const stone=TX('stone_castle','#9a958a',3), dark=TX('stone_castle','#6e6a62',3); const h0=heightAt(A.x,A.z); const RW=72, segs=28;
@@ -497,6 +498,7 @@ function buildSite(){
 
 /* ---------- frames ---------- */
 function setFrame(id, guild){
+  F.siteError=null;
   clearChunks(); tlCache.clear(); while(siteRoot.children.length){ const o=siteRoot.children.pop(); o.traverse(q=>{ if(q.geometry) q.geometry.dispose(); }); }
   F.id=id; F.guild=!!guild; F.info=P.regionInfo(id); F.stage=stageOf(id); F.roads=[]; F.curve=[]; F.bridges=[]; F.gradeLines=[]; F.flats=[]; F.targets=[]; F.colliders={segs:[],circles:[],boxes:[]}; F.city=null; F.barrow=null; F.flag=null; F.waystone=null; F.keep=null; F.clan=null; F.settlement=null;
   const O=P.regionCenter(id); F.O=O; let E=P.cross([0,1,0],O); if(Math.hypot(...E)<1e-3) E=[1,0,0]; E=P.norm(E); F.E=E; F.Nn=P.cross(O,E);
@@ -506,7 +508,7 @@ function setFrame(id, guild){
   if(coastal){ const shore=rawH(30,0).h; F.seaY=shore+0.4; }
   TFD=(opt.tf&&F.stage>0)?opt.tf.bind(id):(opt.tf&&opt.tf.bind(-1),null);
   F.A=guild?{x:170,z:140}:{x:0,z:0}; F.L=guild?{x:0,z:8}:{x:0,z:F.stage>=4?55:F.stage>=3?50:26};
-  if(coastal){ const land=findLand(F.A.x, F.A.z); F.A.x=land.x; F.A.z=land.z; const landL=findLand(F.L.x, F.L.z); F.L.x=landL.x; F.L.z=landL.z; }
+  if(coastal){ try{ const land=findLand(F.A.x, F.A.z); F.A.x=land.x; F.A.z=land.z; const landL=findLand(F.L.x, F.L.z); F.L.x=landL.x; F.L.z=landL.z; }catch(err){ F.siteError=String(err&&err.message||err); } }
   if(F.stage>0&&inf.isLand&&F.stage>=3) F.flats.push({x:F.A.x,z:F.A.z,r0:F.stage>=4?20:10,r1:F.stage>=4?36:18,h:rawH(F.A.x,F.A.z).h});
   if(!guild&&F.stage>0) F.flats.push({x:F.L.x,z:F.L.z,r0:6,r1:20,h:rawH(F.L.x,F.L.z).h});
   if(water){ root.remove(water); water=null; }
@@ -617,7 +619,7 @@ function settle(dt){ if(!(dt>0)) return;
     if(!live) settling.splice(i,1); } }
 window.SEEDWORLD={ CH, F, Q, stat, markDirty, baseHeightAt, roadDist, treeList, cutTrees, cutSites, get siteRoot(){ return siteRoot; }, get CUT(){ return CUT; }, get root(){ return root; }, get chunks(){ return chunks; }, get dirtyCount(){ return dirty.size; }, get poolSize(){ return Object.values(pool).reduce((a,p)=>a+p.length,0); },
   biomeAt(x,z){ return cornerAt(Math.floor(x/CH),Math.floor(z/CH)).biome; },
-  isVoidAt(x,z){ return chunkVoid(Math.floor(x/CH),Math.floor(z/CH)); }, setQuality(o){ Object.assign(Q,o); lastPC=null; },
+  isVoidAt, setQuality(o){ Object.assign(Q,o); lastPC=null; },
   init(o){ opt=o; scene=o.scene; mats(); root=new T.Group(); root.userData.sw=true; scene.add(root); chunkRoot=new T.Group(); siteRoot=new T.Group(); root.add(chunkRoot); root.add(siteRoot); },
   setFrame, setSeeds, heightAt, update, landing, clearChunks, get chunkCount(){ return chunks.size; }, toDir, regionAtLocal, study, seam, slopeGap, colorAt, vertexColor, meshHeight, treeChops, refreshTrees, setTreeGate,
   animate(t){ const dt=lastAnim==null?0:Math.min(0.1,Math.max(0,t-lastAnim)); lastAnim=t; settle(dt); if(F.waystone) F.waystone.userData.rune.rotation.y=t*1.5; if(F.flag) F.flag.rotation.y=Math.sin(t*1.6)*0.25; },

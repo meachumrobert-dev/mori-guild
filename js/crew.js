@@ -86,6 +86,24 @@ function route(canWalk, x, z, tx, tz){
   }
   return {x:(step[0]+0.5)*tile, z:(step[1]+0.5)*tile};
 }
+function closeGap(from, goal, canWalk, maxStep){
+  const x=from.x||0, z=from.z||0;
+  if(typeof canWalk!=='function') return {x:x, z:z};
+  const dist=Math.hypot((goal.x||0)-x, (goal.z||0)-z);
+  if(dist<0.2) return {x:x, z:z};
+  const step=Math.min(maxStep||4, dist);
+  const ux=((goal.x||0)-x)/dist, uz=((goal.z||0)-z)/dist;
+  const nx=x+ux*step, nz=z+uz*step;
+  let open=true;
+  for(let i=1;i<=6;i++){ if(!canWalk(x+(nx-x)*i/6, z+(nz-z)*i/6)){ open=false; break; } }
+  if(open) return {x:nx, z:nz};
+  const wp=route(canWalk, x, z, goal.x, goal.z);
+  if(!wp||!canWalk(wp.x, wp.z)) return {x:x, z:z};
+  const d2=Math.hypot(wp.x-x, wp.z-z)||1;
+  const s2=Math.min(step, d2);
+  const mx=x+(wp.x-x)/d2*s2, mz=z+(wp.z-z)/d2*s2;
+  return canWalk(mx, mz)?{x:mx, z:mz}:{x:wp.x, z:wp.z};
+}
 function shouldRegroup(dist, stuck){
   return dist>CATCH||(stuck||0)>STUCK;
 }
@@ -192,7 +210,8 @@ function tick(mates, ctx){
     const inch=ctx.walk?0.22:0.02;
     mate.stuck=movedNow<inch?(mate.stuck||0)+dt:0;
     const stuckSeen=ctx.walk?(mate.stuck||0)*(STUCK/1.6):(mate.stuck||0);
-    if(ctx.player&&shouldRegroup(Math.hypot(mate.x-ctx.player.x, mate.z-ctx.player.z), stuckSeen)){
+    const hereOk=!ctx.walk||ctx.walk(mate.x, mate.z);
+    if(ctx.player&&shouldRegroup(Math.hypot(mate.x-ctx.player.x, mate.z-ctx.player.z), stuckSeen)&&!hereOk){
       const off=[[-1.2,1.4],[0.2,1.8],[1.2,1.4]][i%3];
       mate.x=ctx.player.x+off[0]; mate.z=ctx.player.z+off[1]; mate.stuck=0; mate.regrouped=true;
       events.push({type:'regroup', mate:mate.name, x:mate.x, z:mate.z});
@@ -261,6 +280,6 @@ function order(mate, ctx){
   const side=(mate.slot||0)%2?1:-1;
   return {act:'flank', foe:best.id, x:best.x+side*1.4, z:best.z+side*0.4};
 }
-root.CREW={ROLES, STANCES, AGGRO, BLESS_RANGE, CATCH, STUCK, roleOf, walk, pace, route, shouldRegroup, tick, order, star:['roleplay']};
+root.CREW={ROLES, STANCES, AGGRO, BLESS_RANGE, CATCH, STUCK, roleOf, walk, pace, route, shouldRegroup, followSlot, closeGap, tick, order, star:['roleplay']};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.CREW;
 })(typeof window!=='undefined'?window:globalThis);
