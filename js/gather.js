@@ -29,6 +29,7 @@ const RDEF={
   deadfall:['Deadfall Branch','wood',0,0.01,2,20,{col:'#6b5236'}], oak_log:['Oak Log','wood',1,0.1,3,20,{col:'#7a5a34'}], yew_bough:['Yew Bough','wood',2,1,2,20,{col:'#9a4a2a'}], darkwood_log:['Darkwood Log','wood',3,10,1,20,{col:'#3a2a3a'}],
   rat_hide:['Dire Rat Hide','hide',0,0.2,0.5,20], rat_incisor:['Dire Rat Incisor','fang',0,0.1,0.1,50], wolf_pelt:['Wolf Pelt','hide',1,2,2,10], wolf_fang:['Wolf Fang','fang',1,0.5,0.1,50],
   lizard_hide:['Monitor Hide','hide',1,1.5,2,10], lizard_scales:['Monitor Scales','scales',1,1,0.5,50], beetle_chitin:['Fire Beetle Chitin','scales',0,0.3,1,20], fire_gland:['Fire Beetle Gland','ichor',1,1,0.2,20,{note:'glows for 1d6 days (SRD)'}],
+  ember_core:['Ember Core','ichor',1,1,0.2,20], cinder:['Cinder','stone',0,0.2,0.2,20],
   bone_shards:['Bone Shards','bone',0,0.05,0.5,50], grave_bone:['Grave Bone','bone',1,0.3,1,20], grave_dust:['Grave Dust','bone',2,3,0.1,50], ooze_ichor:['Gray Ooze Ichor','ichor',2,5,0.5,20,{note:'acidic'}],
   fiend_ichor:['Fiendish Ichor','ichor',3,15,0.2,20], celestial_ichor:['Celestial Ichor','ichor',3,15,0.2,20], fiend_horn:['Half-Fiend Horn','fang',3,20,0.5,10]
 };
@@ -56,8 +57,10 @@ const CRIT={forest:'wolf',taiga:'wolf',grass:'wolf',steppe:'wolf',tundra:'wolf',
 /* monster parts by SRD creature type (+ specific creature, + template) */
 const PARTS={ direrat:[['rat_hide',1,2],['rat_incisor',0,1]], wolf:[['wolf_pelt',1,1],['wolf_fang',1,2]], monitor:[['lizard_scales',1,3],['lizard_hide',0,1]],
   firebeetle:[['beetle_chitin',1,2],['fire_gland',0,1]], skeleton:[['bone_shards',2,4]], zombie:[['grave_bone',1,2],['bone_shards',0,2]], grayooze:[['ooze_ichor',1,2]],
+  magmin:[['ember_core',1,1],['cinder',1,1]], fireelem:[['ember_core',1,2]], hellhound:[['cinder',1,2],['ember_core',1,1]],
+  salamander:[['ember_core',1,1],['cinder',1,1]], azer:[['cinder',1,2],['ember_core',1,1]],
   _animal:[['rat_hide',1,1]], _undead:[['bone_shards',1,3]], _ooze:[['ooze_ichor',1,1]], _vermin:[['beetle_chitin',1,1]],
-  _humanoid:[['wolf_pelt',0,1]], _elemental:[['fire_gland',0,1]], _plant:[['deadfall',1,2]], _magical:[['wolf_pelt',0,1]], _giant:[['wolf_pelt',1,1]] };
+  _humanoid:[['wolf_pelt',0,1]], _elemental:[['ember_core',1,1]], _plant:[['deadfall',1,2]], _magical:[['wolf_pelt',0,1]], _giant:[['wolf_pelt',1,1]] };
 const TPL_PART={fiendish:'fiend_ichor', celestial:'celestial_ichor', halffiend:'fiend_horn', skeleton:'bone_shards', zombie:'grave_bone', undead:'grave_dust'};
 
 let X=null; const CELL=26; const cells=new Map(); let nodes=[]; let crit=[]; const carc=[]; let lastPC=null, scanT=0, regionKey=null, dirty=true, warmT=0, depT=0;
@@ -226,6 +229,7 @@ function updateCrit(dt){ const p=X.player.pos; for(const c of crit){ if(!c.alive
 /* ---------- carcasses + skinning ---------- */
 function addCarcass(mob,inDun){ const g=mob.g; g.visible=true; g.rotation.z=1.45; g.position.y=(inDun?0:X.SW.heightAt(mob.x,mob.z))+mob.m.size*0.35; const c={x:mob.x, z:mob.z, mob, g, t:0, life:(X.S().buffs&&X.S().buffs.repose>0?960:240), inDun:!!inDun, skinned:false};
   carc.push(c); if(mob.critter){ G().dep[mob.key]=G().t+300; } TS.warm('tool:knife',true); return c; }
+function skinLine(names){ const list=(names||[]).filter(Boolean); return list.length?' · 🔪 Skin the carcass (E): '+list.join(', '):''; }
 function partsFor(m){ const base=PARTS[m.kind]||PARTS['_'+m.type]||PARTS._animal; const out=base.map(([id,a,b])=>[id,a+Math.floor(Math.random()*(b-a+1))]);
   if(m.tmpl&&TPL_PART[m.tmpl]) out.push([TPL_PART[m.tmpl],1]); if(m.boss) out.forEach(o=>o[1]+=1); return out.filter(o=>o[1]>0); }
 function clearDungeon(){ for(let i=carc.length-1;i>=0;i--) if(carc[i].inDun) carc.splice(i,1); }
@@ -374,7 +378,7 @@ function mill(inputId){ if(!window.LUMBER) return {ok:false, why:'no lumber tabl
 
 window.GATHERING={ R, TIER, REQ, RESPAWN, SKILLS, PARTS, CELL, HERBS, ORES:ORE_BIO, WOODS,
   init(o){ X=o; G(); buildMeshes(); registerWarm(); if(window.SEEDWORLD&&SEEDWORLD.setTreeGate) SEEDWORLD.setTreeGate(key=>{ const d=G().dep[key]; return !!(d>G().t); }); },
-  update, targets, gather, skin, addCarcass, clearDungeon, partsFor, where, whereNamed, notePlace, reagentMention, biomesFor, pickHerb, planRun, suggest, count, stand, spendKey, clean, weight, bagHTML, sell, mill, iconURL, skillLv, level, xpFor, highlightFor,
+  update, targets, gather, skin, addCarcass, clearDungeon, partsFor, skinLine, where, whereNamed, notePlace, reagentMention, biomesFor, pickHerb, planRun, suggest, count, stand, spendKey, clean, weight, bagHTML, sell, mill, iconURL, skillLv, level, xpFor, highlightFor,
   spawnHostile(kind,x,z){ try{ const m=SRD.makeMonster(kind); const g=critMesh(m); g.position.set(x,X.SW.heightAt(x,z),z); g.name='raid_'+kind; g.userData.sw=true; X.scene.add(g);
       const c={key:'raid_'+Date.now()+'_'+Math.random().toString(36).slice(2,6), kind, m, g, x, z, hx:x, hz:z, alive:true, ag:true, cd:0.8, hit:0, wt:0, tx:x, tz:z, critter:true, room:-1, raid:true}; crit.push(c); return c; }catch(e){ return null; } },
   spendPlan,

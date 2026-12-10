@@ -104,6 +104,30 @@ function roster(theme, n, salt){
   }
   return out;
 }
+function legacyRoster(theme, seed){
+  theme=typeof theme==='string'?themeById(theme):(theme||THEMES[0]);
+  seed=String(seed==null?'mori':seed);
+  const rooms=8, out=[];
+  for(let i=0;i<rooms;i++){
+    if(i===rooms-1){ out.push([i,[theme.boss]]); continue; }
+    const band=theme.bands[Math.min(theme.bands.length-1, Math.floor(i*theme.bands.length/(rooms-1)))];
+    const n=i>4?3:2;
+    const list=[];
+    for(let k=0;k<n;k++) list.push(band[hash(seed+'|'+i+'|'+k)%band.length]);
+    out.push([i,list]);
+  }
+  return out;
+}
+function resumeEncounters(ds, seed, theme){
+  if(ds&&ds.roster&&ds.roster.length) return {rooms:ds.rooms||ds.roster.length, encounters:ds.roster, legacy:false, stored:true};
+  if(ds&&ds.rooms==null&&!ds.roster) return {rooms:8, encounters:legacyRoster(theme, seed), legacy:true, stored:false};
+  return null;
+}
+function stampRoster(ds, encounters){
+  if(!ds||ds.roster) return ds;
+  ds.roster=(encounters||[]).map(e=>[e[0], (e[1]||[]).slice()]);
+  return ds;
+}
 function walkable(plan){
   const g=plan.grid, H=g.length, W=g[0].length;
   const seen=[]; for(let y=0;y<H;y++) seen.push(new Array(W).fill(0));
@@ -121,6 +145,6 @@ function walkable(plan){
   const camps=plan.camps.every(c=>seen[c[1]]&&seen[c[1]][c[0]]);
   return rooms&&camps;
 }
-root.DUNGEONS={THEMES, pick, themeById, plan, rollRun, roster, walkable, hash};
+root.DUNGEONS={THEMES, pick, themeById, plan, rollRun, roster, legacyRoster, resumeEncounters, stampRoster, walkable, hash};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.DUNGEONS;
 })(typeof window!=='undefined'?window:globalThis);

@@ -144,24 +144,29 @@ function compose(plan, rose){
   const door={x:0, z:d/2, y:doorBottom+PIECES.door.h/2, w:PIECES.door.w, h:PIECES.door.h, bottom:doorBottom, top:doorBottom+PIECES.door.h, face:'+z'};
   push(parts,'door',door.x,door.y,door.z+0.05,door.w*0.86,door.h,0.08);
   push(parts,'arch',door.x,door.top+0.06,d/2,door.w+0.28,PIECES.arch.h,0.18);
-  const side=(w-door.w)/2-0.12;
-  if(side>0.3){
-    push(parts,'wall',-(door.w/2+side/2),1.45,d/2,side,2.5,PIECES.wall.t);
-    push(parts,'wall',(door.w/2+side/2),1.45,d/2,side,2.5,PIECES.wall.t);
-  }
   const windows=[];
   function addWall(wall){ windowsOn(wall, {blocks:blocks}).forEach(win=>{ windows.push(win); push(parts,'window',win.x,win.y,win.z,PIECES.window.w,PIECES.window.h,0.08); }); }
   for(let s=0;s<storeys;s++){
     const floorTop=s*STOREY+0.28;
+    const top=s===storeys-1;
+    const wallH=top?Math.max(2.4, plate-floorTop):2.4;
+    const wallY=floorTop+wallH/2;
     push(parts,'floor',0,s*STOREY+0.1,0,w-0.2,PIECES.floor.h,d-0.2);
-    const wallPlate=floorTop+2.55;
+    const wallPlate=floorTop+wallH;
     addWall({id:'front', axis:'x', origin:-w/2, len:w, fixed:d/2, floorTop:floorTop, plate:wallPlate, storey:s, door:s===0, doorAt:0});
     addWall({id:'back', axis:'x', origin:-w/2, len:w, fixed:-d/2, floorTop:floorTop, plate:wallPlate, storey:s});
     addWall({id:'left', axis:'z', origin:-d/2, len:d, fixed:-w/2, floorTop:floorTop, plate:wallPlate, storey:s});
     addWall({id:'right', axis:'z', origin:-d/2, len:d, fixed:w/2, floorTop:floorTop, plate:wallPlate, storey:s});
-    push(parts,'wall',0,floorTop+1.2,-d/2,w-0.3,2.4,PIECES.wall.t);
-    push(parts,'wall',-w/2,floorTop+1.2,0,PIECES.wall.t,2.4,d-0.4);
-    push(parts,'wall',w/2,floorTop+1.2,0,PIECES.wall.t,2.4,d-0.4);
+    push(parts,'wall',0,wallY,-d/2,w-0.3,wallH,PIECES.wall.t);
+    push(parts,'wall',-w/2,wallY,0,PIECES.wall.t,wallH,d-0.4);
+    push(parts,'wall',w/2,wallY,0,PIECES.wall.t,wallH,d-0.4);
+  }
+  const sideH=storeys===1?Math.max(2.5, plate-doorBottom):2.5;
+  const sideY=doorBottom+sideH/2;
+  const side=(w-door.w)/2-0.12;
+  if(side>0.3){
+    push(parts,'wall',-(door.w/2+side/2),sideY,d/2,side,sideH,PIECES.wall.t);
+    push(parts,'wall',(door.w/2+side/2),sideY,d/2,side,sideH,PIECES.wall.t);
   }
   if(rooms>1){
     const cuts=rooms-1;

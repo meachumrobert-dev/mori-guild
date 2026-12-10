@@ -205,22 +205,35 @@ function nextPlot(type){ const used=new Set(built.map(b=>b.plot)); for(let i=0;i
 function sealBuild(P, g, type){
   const spec=g.userData.spec;
   const walk=spec&&window.ASSEMBLE&&(type==='house'||type==='tower'||type==='roundhut'||type==='greathall');
-  if(!walk){ const row={x:P.x,z:P.z,r:W.STRUCTS[type].r}; colliders.circles.push(row); return {circles:[row], segs:[]}; }
+  if(walk){
+    const yaw=g.rotation.y||0, c=Math.cos(yaw), s=Math.sin(yaw);
+    const segs=[];
+    ASSEMBLE.walls(spec).forEach(seg=>{
+      const wx=(lx,lz)=>P.x+lx*c+lz*s, wz=(lx,lz)=>P.z-lx*s+lz*c;
+      const row=[wx(seg[0],seg[1]), wz(seg[0],seg[1]), wx(seg[2],seg[3]), wz(seg[2],seg[3])];
+      colliders.segs.push(row); segs.push(row);
+    });
+    return {circles:[], segs:segs, boxes:[]};
+  }
+  const r=(W.STRUCTS[type]&&W.STRUCTS[type].r)||1.2;
+  const hw=Math.max(0.35, r*0.9), hd=hw, gap=Math.min(0.7, hw*0.7);
   const yaw=g.rotation.y||0, c=Math.cos(yaw), s=Math.sin(yaw);
-  const segs=[];
-  ASSEMBLE.walls(spec).forEach(seg=>{
-    const wx=(lx,lz)=>P.x+lx*c+lz*s, wz=(lx,lz)=>P.z-lx*s+lz*c;
-    const row=[wx(seg[0],seg[1]), wz(seg[0],seg[1]), wx(seg[2],seg[3]), wz(seg[2],seg[3])];
-    colliders.segs.push(row); segs.push(row);
-  });
-  return {circles:[], segs:segs};
+  const boxes=[];
+  function add(lx,lz,bw,bd){
+    const row={x:P.x+lx*c+lz*s, z:P.z-lx*s+lz*c, hw:bw, hd:bd, yaw:yaw};
+    colliders.boxes.push(row); boxes.push(row);
+  }
+  add(0, -hd*0.28, hw, hd*0.62);
+  add(-(gap+ (hw-gap)*0.5), hd*0.45, Math.max(0.2,(hw-gap)*0.5), hd*0.4);
+  add(gap+(hw-gap)*0.5, hd*0.45, Math.max(0.2,(hw-gap)*0.5), hd*0.4);
+  return {circles:[], segs:[], boxes:boxes};
 }
 function placeStructure(type, plot, seed, instant, crooked){
   const P=PLOTS[plot]; const g=W.buildStructure(type, seed); const y=W.height(P.x,P.z);
   g.position.set(P.x,y,P.z); g.rotation.y=Math.atan2(-P.x,-P.z); g.rotation.x=0; g.rotation.z=0;
-  scene.add(g); const b={type, plot, g, seed, crooked, done:!!instant, t:0, segs:[], circles:[]}; built.push(b);
+  scene.add(g); const b={type, plot, g, seed, crooked, done:!!instant, t:0, segs:[], circles:[], boxes:[]}; built.push(b);
   if(!instant){ g.position.y=y-(g.userData.h||3); g.visible=true; }
-  else { const hit=sealBuild(P, g, type); b.segs=hit.segs; b.circles=hit.circles; }
+  else { const hit=sealBuild(P, g, type); b.segs=hit.segs; b.circles=hit.circles; b.boxes=hit.boxes||[]; }
   return b;
 }
 function removeLastBuild(){
@@ -229,6 +242,7 @@ function removeLastBuild(){
   if(b&&b.g){ scene.remove(b.g); b.g.traverse(o=>{ if(o.geometry&&o.geometry.dispose) o.geometry.dispose(); }); }
   if(b&&b.segs) colliders.segs=colliders.segs.filter(s=>b.segs.indexOf(s)<0);
   if(b&&b.circles) colliders.circles=colliders.circles.filter(c=>b.circles.indexOf(c)<0);
+  if(b&&b.boxes) colliders.boxes=colliders.boxes.filter(c=>b.boxes.indexOf(c)<0);
   if(!S.removed) S.removed=[]; S.removed.push(rec);
   log('Mori took down the '+(W.STRUCTS[rec.type]?W.STRUCTS[rec.type].label:rec.type)+'. Say "put it back" to undo.'); save();
 }
@@ -363,13 +377,14 @@ function finishJob(j){
       else { S[j.what]+=n; log('Mori: +'+n+' '+j.what+' from the '+GATHER[j.what].at); } }
   } else if(j.kind==='brew'){ const r=BREWS[j.what];
     if(r.pot==='green'&&window.STATIONS&&!STATIONS.canGreen()){ log('Green / magic potions need a brass (or higher) pot. Upgrade at Crafting Stations.'); S.jobs.unshift({kind:j.kind,what:j.what}); curJob=null; return; }
+    const used=brewBill(r.need);
     spend(r.need); let n=r.batch||1; if(r.opt&&!Object.keys(missing(r.opt)).length){ spend(r.opt); n+=r.optN||1; }
     for(let q=0;q<n;q++){ const it=addItem(Object.assign({},r.item,{fx:Object.assign({},r.item.fx)})); if(window.STATIONS&&(it.kind==='weapon'||it.kind==='armor')) STATIONS.stampDurability(it, STATIONS.forgeTier().id); }
     if(window.STATIONS) STATIONS.gain('alchemy',10+(r.pot==='green'?8:0));
-    QUESTS.event('brew',j.what); log('Mori brewed '+(n>1?n+'× ':'a ')+r.label+' at the '+(window.STATIONS?STATIONS.potTier().label:'alchemy table')+' ✨'+(n>1?' (batch)':'')+(r.item.fx&&r.item.fx.heal?' It heals '+r.item.fx.heal+'.':'')+' Used '+brewBill(r.need)+'.'); }
+    QUESTS.event('brew',j.what); log('Mori brewed '+(n>1?n+'× ':'a ')+r.label+' at the '+(window.STATIONS?STATIONS.potTier().label:'alchemy table')+' ✨'+(n>1?' (batch)':'')+(r.item.fx&&r.item.fx.heal?' It heals '+r.item.fx.heal+'.':'')+' Used '+used+'.'); }
   else if(j.kind==='cleanse'){ QUESTS.event('purge',3); const rep=CLAN.rep(j.side==='clan'?'clan':'kin',4); CLAN.rep('haven',1); log('✦ Mori: the '+(j.side==='clan'?'Clan raid':'Moonfang Kin')+' pushed the Coilblight back. Havenwall is '+CLAN.pct()+'% blighted.'); setTimeout(()=>addChat('mo',CLAN.pct()?'we cleansed some! the blight is '+CLAN.pct()+'% now. more?':'havenwall is clean! the wolves are howling.'),50); }
   else if(j.kind==='forge'){ const r=FORGES[j.what]; spend(r.need); const it=addItem(JSON.parse(JSON.stringify(r.item))); if(window.STATIONS){ STATIONS.stampDurability(it, STATIONS.forgeTier().id); STATIONS.gain('smithing',12); } QUESTS.event('forge',j.what); log('Grizzik: "'+GOB_LINES[Math.floor(Math.random()*GOB_LINES.length)]+'" — '+r.label+' added to your bag.'); }
-  else if(j.kind==='build'){ const b=j.b; b.done=true; b.g.rotation.x=0; b.g.rotation.z=0; b.g.position.y=W.height(b.g.position.x,b.g.position.z); const hit=sealBuild(PLOTS[b.plot], b.g, b.type); b.segs=hit.segs; b.circles=hit.circles;
+  else if(j.kind==='build'){ const b=j.b; b.done=true; b.g.rotation.x=0; b.g.rotation.z=0; b.g.position.y=W.height(b.g.position.x,b.g.position.z); const hit=sealBuild(PLOTS[b.plot], b.g, b.type); b.segs=hit.segs; b.circles=hit.circles; b.boxes=hit.boxes||[];
     nodes.slice().forEach(n=>{ if(Math.hypot(n.x-b.g.position.x,n.z-b.g.position.z)<6){ if(n.g) scene.remove(n.g); const i=nodes.indexOf(n); if(i>=0) nodes.splice(i,1); } });
     S.structs.push({type:b.type, plot:b.plot, seed:b.seed, crooked:b.crooked}); S.builds++; const ri=rankInfo(); log('Mori built a '+W.STRUCTS[b.type].label+'! Builder rank: '+ri.name+' — '+ri.line); ENG.talk&&setTimeout(()=>addChat('mo','i built a '+W.STRUCTS[b.type].label.toLowerCase()+'! the town is bigger now.'),50); }
   else if(j.kind==='seed'){ const id=+j.what; const before=stageOf(id); advanceRegion(id); const st=stageOf(id); if(st>before&&window.TREASURY) TREASURY.mintStage(st, PL.regionInfo(id).name); }
@@ -1145,10 +1160,10 @@ function baseWorldTargets(){ if(!atGuild()) return regionTargets(); const st=W.S
   {x:st.seed.x+1.5,z:st.seed.z+1.5,r:3.4,label:'🌱 World Seed Obelisk (globe & seed)',act:()=>openGlobe()},
   {x:st.doll.x,z:st.doll.z+1.8,r:3.2,label:'🪆 Mori Doll shop',act:dollShop},
   {x:st.outpost.x,z:st.outpost.z+1.8,r:3.2,label:'🏕 Guild Outpost',act:outpostShop},
-  {x:st.alchemy.x,z:st.alchemy.z+1.4,r:3,label:'⚗ Alchemy table (brew)',act:()=>{ togglePanel('jobsP'); log('Pick a brew for Mori in the job panel.'); }},
-  {x:st.alchemy.x-2.2,z:st.alchemy.z+0.4,r:2.2,label:'🧪 Buy Potion of Cure Light Wounds (50 gp)',act:()=>{ const pot=SRD.potion('clw'); if((S.gold|0)<pot.value){ log('The vendor wants '+pot.value+' gold for a '+pot.name+'.'); return; } S.gold-=pot.value; addItem(pot); log('Bought '+pot.name+' for '+pot.value+' gold.'); save(); }},
-  {x:st.forge.x-1.5,z:st.forge.z,r:3.5,label:'🔥 Grizzik at the forge (talk · forge jobs)',act:()=>openNpc('grizzik')},
-  {x:st.bench.x,z:st.bench.z+1.2,r:3.2,label:'🔮 Item Creation Bench',act:benchUI},
+  {x:st.alchemy.x,z:st.alchemy.z+1.4,r:3,kind:'station',label:'⚗ Alchemy table (brew)',act:()=>{ togglePanel('jobsP'); log('Pick a brew for Mori in the job panel.'); }},
+  {x:st.alchemy.x-2.2,z:st.alchemy.z+0.4,r:2.2,kind:'station',label:'🧪 Buy Potion of Cure Light Wounds (50 gp)',act:()=>{ const pot=SRD.potion('clw'); if((S.gold|0)<pot.value){ log('The vendor wants '+pot.value+' gold for a '+pot.name+'.'); return; } S.gold-=pot.value; addItem(pot); log('Bought '+pot.name+' for '+pot.value+' gold.'); save(); }},
+  {x:st.forge.x-1.5,z:st.forge.z,r:3.5,kind:'station',label:'🔥 Grizzik at the forge (talk · forge jobs)',act:()=>openNpc('grizzik')},
+  {x:st.bench.x,z:st.bench.z+1.2,r:3.2,kind:'station',label:'🔮 Item Creation Bench',act:benchUI},
   {x:st.enchantForge.x,z:st.enchantForge.z+1.2,r:3,label:'✦ Enchanting Forge (magic arms)',act:()=>{ if(window.STATIONS){ STATIONS.enableEnchantForge(); } togglePanel('jobsP'); log('Enchanting Forge — craft magic weapons & armor (separate from Mori\'s pot).'); }},
   {x:st.enchantCircle.x,z:st.enchantCircle.z+1.2,r:3.2,label:'◯ Enchanting Circle (wondrous)',act:()=>{ if(window.STATIONS){ STATIONS.enableEnchantCircle(); } togglePanel('jobsP'); log('Enchanting Circle — wondrous items. Mori\'s pot is one high-tier pot among many.'); }},
   {x:sw[0]+2.5,z:sw[1],r:4.5,label:'🎭 Delroth (next monologue)',act:()=>{ delroth.line=(delroth.line+1)%DELROTH_LINES.length; delroth.t=0; LORE.unlock('npc_delroth'); LORE.unlockFlag('meet_delroth'); }},
@@ -1156,7 +1171,7 @@ function baseWorldTargets(){ if(!atGuild()) return regionTargets(); const st=W.S
   {x:sw[0]+3.5,z:sw[1]+2.5,r:2.5,label:'🥁 Stage: play Mori\'s beat',act:()=>togglePanel('beatP')},
   {x:st.dungeon.x,z:st.dungeon.z+2.2,r:3.2,label:'🕳 Enter the Undercroft',act:enterDungeon},
   {get x(){return mori.pos.x;}, get z(){return mori.pos.z;}, r:2.6,label:'💬 Talk to Mori',act:()=>openMoriChat()},
-  {x:st.hall.x,z:st.hall.z+5.5,r:3,label:'🏛 Guild Hall (rest: full HP)',act:()=>{ S.hp=stats().maxHp; log('You re-center at the Guild Hall. HP full.'); }}
+  {x:st.hall.x,z:st.hall.z+5.5,r:3,kind:'hall',label:'🏛 Guild Hall (rest: full HP)',act:()=>{ S.hp=stats().maxHp; log('You re-center at the Guild Hall. HP full.'); }}
  ]); }
 let curTarget=null;
 function portalChoices(list){
@@ -1262,7 +1277,8 @@ function updatePlayer(dt){
     const c=comps[i];
     const dx=p.x-c.pos.x, dz=p.z-c.pos.z, d=Math.hypot(dx,dz);
     c.pos.x=p.x; c.pos.z=p.z; c.hp=p.hp; c.max=p.max; c.cd=p.cd; c.healCd=p.healCd; c.buffCd=p.buffCd; c.spellCd=p.spellCd; c.bless=p.bless; c.target=p.target; c.stuck=p.stuck||0;
-    if(mode==='world'){ const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>10){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); c.pos.x=slot.x; c.pos.z=slot.z; } }
+    if(mode==='world'){ const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>10){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); c.pos.x=slot.x; c.pos.z=slot.z; p.x=slot.x; p.z=slot.z; } }
+    else if(mode==='dungeon'&&dun&&dun.walk&&window.CREW&&CREW.closeGap){ const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>10){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); const step=CREW.closeGap(c.pos, slot, dun.walk, 4); c.pos.x=step.x; c.pos.z=step.z; p.x=step.x; p.z=step.z; } }
     c.pos.y=mode==='world'?groundY(c.pos.x,c.pos.z):0;
     c.model.position.copy(c.pos);
     if(d>0.02) c.model.rotation.y=lerpAngle(c.model.rotation.y, Math.atan2(dx,dz), Math.min(1,dt*10));
@@ -1325,15 +1341,22 @@ function enterDungeon(o){ o=o&&o.ret?o:null;
   const themeId=(DS0&&DS0.theme)||(known&&known.theme)||(window.DUNGEONS?DUNGEONS.pick(layoutSeed):'crypt');
   const party=charLevel();
   const run=window.DUNGEONS&&DUNGEONS.rollRun?DUNGEONS.rollRun(party, returning?salt:(layoutSeed+'|first')):{rooms:8, el:party, size:'large'};
-  const roomN=DS0&&DS0.rooms?DS0.rooms:(known&&known.rooms?known.rooms:run.rooms);
+  const legacy=!!(DS0&&DS0.rooms==null&&!DS0.roster);
+  const roomN=legacy?8:(DS0&&DS0.rooms?DS0.rooms:(known&&known.rooms?known.rooms:run.rooms));
   const spec=window.DUNGEONS?DUNGEONS.plan(layoutSeed, themeId, {rooms:roomN}):null;
-  if(spec&&returning) spec.encounters=DUNGEONS.roster(spec.theme, spec.rooms.length, salt);
+  if(spec&&window.DUNGEONS){
+    const kept=DUNGEONS.resumeEncounters(DS0, layoutSeed, spec.theme);
+    if(kept) spec.encounters=kept.encounters;
+    else if(returning) spec.encounters=DUNGEONS.roster(spec.theme, spec.rooms.length, salt);
+  }
   dun=W.buildDungeon(spec); if(spec){ dun.theme=spec.theme; } dun.layoutSeed=layoutSeed;
   const plan=(dun.encounters&&dun.encounters.length)?dun.encounters:[[0,['direrat','direrat']],[1,['skeleton','skeleton','direrat']],[2,['zombie','skeleton','zombie']],[3,['grayooze']]];
   const tmplFor=k=>{ if(k==='grayooze'||k===(spec&&spec.theme&&spec.theme.boss)) return Math.random()<0.6?['halffiend','undead','fiendish'][SRD.rnd(3)-1]:'none'; if(Math.random()>0.35) return 'none';
     const opts=k==='direrat'?['fiendish','celestial','halffiend','zombie']:['fiendish','undead','halffiend','celestial']; return opts[SRD.rnd(opts.length)-1]; };
   // v3.2: progress is kept on retreat — slain foes stay slain, opened chests stay open, until the dungeon is cleared through the portal
-  let DS=S.dun[dunName]; const resume=!!DS; if(!DS) DS=S.dun[dunName]={tm:[], dead:[], open:[], rested:false, lvl:dunLvl, theme:themeId, layoutSeed:layoutSeed, rooms:spec?spec.rooms.length:8, el:run.el}; else dunLvl=Math.max(dunLvl,DS.lvl||dunLvl);
+  let DS=S.dun[dunName]; const resume=!!DS;
+  if(!DS) DS=S.dun[dunName]={tm:[], dead:[], open:[], rested:false, lvl:dunLvl, theme:themeId, layoutSeed:layoutSeed, rooms:spec?spec.rooms.length:8, el:run.el}; else { dunLvl=Math.max(dunLvl,DS.lvl||dunLvl); if(legacy) DS.rooms=8; }
+  if(window.DUNGEONS) DUNGEONS.stampRoster(DS, spec?spec.encounters:plan);
   const lastRoom=dun.rooms.length-1;
   let mi=0; plan.forEach(([ri,list])=>{ const r=dun.rooms[ri]; if(!r) return; list.forEach((k,i)=>{ const idx=mi++; if(!SRD.MONSTERS[k]) return; if(DS.tm[idx]==null) DS.tm[idx]=tmplFor(k); const made=SRD.makeMonster(k,DS.tm[idx]); if(ri===lastRoom) made.boss=true; const m=SRD.scaleToParty?SRD.scaleToParty(made, run.el, party):made; const g=W.creatureMesh(m);
     const a=dun.tw(r.x0+1+SRD.rnd(Math.max(1,r.x1-r.x0-2)), r.y0+1+SRD.rnd(Math.max(1,r.y1-r.y0-2))); if(ri===lastRoom){ a[0]=dun.center(r)[0]; a[1]=dun.center(r)[1]; }
@@ -1346,7 +1369,7 @@ function enterDungeon(o){ o=o&&o.ret?o:null;
     const fl=new T.Mesh(new T.ConeGeometry(0.3,0.8,7), new T.MeshStandardMaterial({color:'#ff9a3c', emissive:'#ff7a1a', emissiveIntensity:2})); fl.position.y=0.45; fire.add(fl);
     if(window.MT&&MT.on){ const a=MT.sprite('flame_fire',0.95,1.3), b=MT.sprite('flame_fire',0.6,0.85); if(a&&b){ fl.material.visible=false; a.position.y=-0.4; b.position.set(0.18,-0.4,0.1); fl.add(a,b); } } // Mori Templates: filmed flames
     const pl=new T.PointLight('#ffae5a',6,9); pl.position.y=1.0; fire.add(pl); fire.position.set(cx,0,cz); dun.scene.add(fire); const camp={x:cx,z:cz,g:fire,flame:fl,light:pl}; dun.camps.push(camp); if(!dun.camp) dun.camp=camp; });
-  if(resume) setTimeout(()=>log('You return to '+dunName+'. '+DS.dead.length+' foes are already down and '+DS.open.length+' chests already open — your progress was kept.'+(DS.rested?'':' The campfires along the way are still unused.')),60);
+  if(resume){ const down=mobs.filter(m=>!m.alive).length; setTimeout(()=>log('You return to '+dunName+'. '+down+' foes are already down and '+DS.open.length+' chests already open — your progress was kept.'+(DS.rested?'':' The campfires along the way are still unused.')),60); }
   scene.remove(player.model); dun.scene.add(player.model); comps.forEach((c,i)=>{ scene.remove(c.model); dun.scene.add(c.model); c.pos.set(dun.start[0]-1+i,0,dun.start[1]+1); });
   player.pos.set(dun.start[0],0,dun.start[1]); player.face=Math.PI; camYaw=0; trail.length=0;
   if(!renderer.shadowMap.enabled) dun.lights.forEach(l=>l.castShadow=false);
@@ -1368,7 +1391,7 @@ function dungeonTargets(){ const t=GATHERING.targets(); chests.forEach(c=>{ if(!
 function openChest(c){ if(c.big&&mobs.some(m=>m.alive&&m.m.boss)){ const boss=mobs.filter(m=>m.alive&&m.m.boss)[0]; log((boss?boss.m.name:'The guardian')+' guards the boss chest. Defeat it first!'); return; }
   if(!c.big&&mobs.some(m=>m.alive&&m.room===c.room)){ log('Clear the room before looting!'); return; }
   c.open=true; c.g.userData.lid.rotation.x=-1.9; dunSaveState(); const n=c.big?3:1; const res=[]; for(let i=0;i<n;i++) res.push(lootRoll(treasureLevel()+(c.big?1:0)));
-  const got=res.map(t=>takeTreasure(t)); if(window.LETTERS){ const note=LETTERS.fromChest(S); if(note) got.push(note.name); } const bonus=walkUnlock(); showRoll(res[0].roll,'d% '+res[0].rolls.join(' → ')+' · '+res[0].name,'crit');
+  const got=res.map(t=>takeTreasure(t)); if(window.LETTERS){ const note=LETTERS.fromChest(S, (dun&&dun.layoutSeed||dunName)+'|chest|'+c.ci); if(note) got.push(note.name); } const bonus=walkUnlock(); showRoll(res[0].roll,'d% '+res[0].rolls.join(' → ')+' · '+res[0].name,'crit');
   modal('<h3>'+(c.big?'💎 Boss chest':'📦 Loot chest')+'</h3><div class="small">Random treasure, SRD-style d% tables (character level '+charLevel()+', treasure level '+treasureLevel()+(c.big?' · boss roll '+(treasureLevel()+1):'')+')</div>'+res.map(rollHtml).join('')+'<div class="small">Also found: '+bonus+'</div><div class="small">Added to bag: '+got.join(', ')+'</div>'); save(); }
 let atkCd=0;
 /* Mori Templates: a weapon carrying SRD spells throws a flame / bolt stream at the target (cosmetic only; the d20 roll is unchanged) */
@@ -1398,7 +1421,7 @@ function killMob(best, inDun){ best.alive=false;
   if(window.CODEX){ if(!S.codex) S.codex=CODEX.fresh(); CODEX.discover(S.codex, best.m.kind||best.kind); }
   if(window.LEGEND&&best.m&&best.m.parts){ const tale=LEGEND.onKill(S, best.m, atGuild()?'guild':String(curRegion()), (S.village&&S.village.day)|0); if(tale.rumor) log(tale.rumor.text); }
   if(inDun){ dunSaveState(); S.larpy+=best.m.boss?3:0; if(best.room>=0&&!mobs.some(m=>m.alive&&m.room===best.room)){ QUESTS.event('room',best.room); noteRoomClear(dun&&dun.rooms[best.room]&&dun.rooms[best.room].name); } } const parts=GATHERING.partsFor(best.m).map(q=>GATHERING.R[q[0]].name).filter((v,i,a)=>a.indexOf(v)===i);
-  log(best.m.name+' destroyed! +'+g+' gold'+(best.m.boss?' +3 LARPy — the boss chest unlocks and a portal opens.':'')+' · 🔪 Skin the carcass (E): '+parts.join(', ')); }
+  log(best.m.name+' destroyed! +'+g+' gold'+(best.m.boss?' +3 LARPy — the boss chest unlocks and a portal opens.':'')+(GATHERING.skinLine?GATHERING.skinLine(parts):(' · 🔪 Skin the carcass (E): '+parts.join(', ')))); }
 // shared SRD attack roll for any foe that reaches you (dungeon mobs and overworld critters)
 function foeAttack(mb){ const st=stats(); if(S.buffs.halt>0&&mb.m.type==='undead'){ showRoll('✋',mb.m.name+' is held by Halt Undead','foe'); return; } const r=SRD.d20(), tot=r+mb.m.atk;
   if(r===20||(r!==1&&tot>=st.ac)){ const dm=Math.max(1,SRD.dice(mb.m.dmg)+mb.m.dmgBonus); S.hp-=dm; if(window.STATIONS){ const ar=S.inv.find(i=>i.equipped&&(i.kind==='armor'||i.kind==='shield')); if(ar) STATIONS.wearItem(ar,1); } const why=(mb.raid?(mb.cause||'Beast raid')+' — ':'')+mb.m.name+' hits you for '+dm+' ('+Math.max(0,Math.round(S.hp))+'/'+st.maxHp+' HP)'; log('⚔ '+why); showRoll(r,why+' · d20 '+r+'+'+mb.m.atk+' = '+tot+' vs AC '+st.ac,'foe'); if(S.hp<=0){ S.hp=0; zeroReturn(); } }
@@ -1781,10 +1804,7 @@ function step(dt){ if(S.mode==='seedfall'&&S.ship&&window.SEEDFALL) SEEDFALL.tic
   updatePlayer(dt); if(mode==='world') noteBridge(dt); GATHERING.update(dt); CLAN.update(dt); if(mode==='world'){ NPCS.update(dt); DREADLORD.update(dt); } npcWatch();
   if(mode==='dungeon') updateDungeon(dt); else { if(heavy.plan.world) SW.update(player.pos.x,player.pos.z, heavy.plan.chunk); if(heavy.plan.build) TF.update(dt,player.pos.x,player.pos.z); if(heavy.plan.world) IMPOSTORS.update(); townT-=dt; if(townT<=0){ townT=1; setTownVisible(atGuild()); } }
   // targets
-  const tg=mode==='world'?worldTargets():dungeonTargets(); curTarget=null; let bd=1e9;
-  const hall=tg.find(t=>/Guild Hall/.test(t.label||'')&&Math.hypot(t.x-player.pos.x, t.z-player.pos.z)<(t.r||3));
-  if(hall) curTarget=hall;
-  else tg.forEach(t=>{ const d=Math.hypot(t.x-player.pos.x,t.z-player.pos.z); if(d<t.r&&d<bd){ bd=d; curTarget=t; } });
+  const tg=mode==='world'?worldTargets():dungeonTargets(); curTarget=window.NPCS&&NPCS.pickPrompt?NPCS.pickPrompt(tg, player.pos.x, player.pos.z):null; if(!curTarget){ let bd=1e9; tg.forEach(t=>{ const d=Math.hypot(t.x-player.pos.x,t.z-player.pos.z); if(d<t.r&&d<bd){ bd=d; curTarget=t; } }); }
   TS.pump(); // v3.4 two-speed: foreground jobs now, background jobs inside the frame budget
   const bi=$('bInteract'); bi.textContent=document.body.classList.contains('phone')?'E':(curTarget?(IS_TOUCH?'':'E · ')+curTarget.label:'E · Interact'); bi.classList.toggle('hot',!!curTarget); bi.title=curTarget&&curTarget.tip?curTarget.tip:'';
 }
