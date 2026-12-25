@@ -10,8 +10,8 @@ const d20=()=>rnd(20), dPct=()=>rnd(100);
 
 const MONSTERS={
   direrat:  {name:'Dire Rat',        hp:'1d8+1', ac:15, atk:4, dmg:'1d4',   color:'#6b5a4a', size:0.55, speed:3.4, xp:1, shape:'rat', type:'animal'},
-  skeleton: {name:'Human Skeleton',  hp:'1d12',  ac:15, atk:1, dmg:'1d6+1', color:'#d8d2bc', size:1.0, speed:2.4, xp:2, shape:'skel', type:'undead'},
-  zombie:   {name:'Human Zombie',    hp:'2d12+3',ac:11, atk:2, dmg:'1d6+1', color:'#6f8a5a', size:1.0, speed:1.6, xp:2, shape:'skel', type:'undead'},
+  skeleton: {name:'Humaen Skeleton',  hp:'1d12',  ac:15, atk:1, dmg:'1d6+1', color:'#d8d2bc', size:1.0, speed:2.4, xp:2, shape:'skel', type:'undead'},
+  zombie:   {name:'Humaen Zombie',    hp:'2d12+3',ac:11, atk:2, dmg:'1d6+1', color:'#6f8a5a', size:1.0, speed:1.6, xp:2, shape:'skel', type:'undead'},
   grayooze: {name:'Gray Ooze (slime boss)', hp:'6d10+30', ac:5, atk:3, dmg:'1d6+1', color:'#7d8a96', size:2.2, speed:1.3, xp:10, shape:'slime', boss:true, type:'ooze'},
   /* v3.4 overland critters (SRD 3.5 stat lines, simplified) */
   wolf:     {name:'Wolf',            hp:'2d8+4', ac:14, atk:3, dmg:'1d6+1', color:'#7a7468', size:1.0, speed:4.2, xp:2, shape:'wolf', type:'animal'},
@@ -30,11 +30,11 @@ const MONSTERS={
   spider:   {name:'Monstrous Spider',hp:'2d8+2',ac:14, atk:4, dmg:'1d6',  color:'#2a2a28', size:0.8, speed:2.6, xp:2, shape:'vermin', type:'vermin'},
   shambler: {name:'Shambling Mound',hp:'8d8+24',ac:20, atk:8, dmg:'2d6+5', color:'#3a5a32', size:1.7, speed:1.6, xp:6, shape:'beast', type:'plant'},
   tendriculos:{name:'Tendriculos',  hp:'9d8+54',ac:16, atk:9, dmg:'2d6+5', color:'#4a6a30', size:1.8, speed:1.5, xp:6, shape:'beast', type:'plant'},
-  goblin:   {name:'Goblin',         hp:'1d8+1', ac:15, atk:2, dmg:'1d6',   color:'#6a8a4a', size:0.7, speed:2.6, xp:1, shape:'folk', type:'humanoid'},
-  hobgoblin:{name:'Hobgoblin',      hp:'1d8+2', ac:15, atk:2, dmg:'1d8+1', color:'#8a4a32', size:1.0, speed:2.4, xp:2, shape:'folk', type:'humanoid'},
-  bugbear:  {name:'Bugbear',        hp:'3d8+3', ac:16, atk:5, dmg:'1d8+2', color:'#6a5a3a', size:1.2, speed:2.2, xp:3, shape:'folk', type:'humanoid'},
+  goblin:   {name:'Gahlyn',         hp:'1d8+1', ac:15, atk:2, dmg:'1d6',   color:'#6a8a4a', size:0.7, speed:2.6, xp:1, shape:'folk', type:'humanoid'},
+  hobgoblin:{name:'Hob\'gahlyn',      hp:'1d8+2', ac:15, atk:2, dmg:'1d8+1', color:'#8a4a32', size:1.0, speed:2.4, xp:2, shape:'folk', type:'humanoid'},
+  bugbear:  {name:'Bugr\'bar',        hp:'3d8+3', ac:16, atk:5, dmg:'1d8+2', color:'#6a5a3a', size:1.2, speed:2.2, xp:3, shape:'folk', type:'humanoid'},
   worg:     {name:'Worg',           hp:'4d8+8', ac:14, atk:5, dmg:'1d6+2', color:'#4a4a46', size:1.2, speed:3.6, xp:3, shape:'beast', type:'magical'},
-  hobcaptain:{name:'Hobgoblin Captain',hp:'4d8+8',ac:17, atk:6, dmg:'1d8+2', color:'#a05030', size:1.05, speed:2.3, xp:6, shape:'folk', type:'humanoid'},
+  hobcaptain:{name:'Hob\'gahlyn Captain',hp:'4d8+8',ac:17, atk:6, dmg:'1d8+2', color:'#a05030', size:1.05, speed:2.3, xp:6, shape:'folk', type:'humanoid'},
   centipede:{name:'Monstrous Centipede',hp:'1d8', ac:14, atk:2, dmg:'1d4', color:'#8a3a2a', size:0.7, speed:2.4, xp:1, shape:'vermin', type:'vermin'},
   gelcube:  {name:'Gelatinous Cube',hp:'4d10+12',ac:4, atk:3, dmg:'1d6',  color:'#d8e4c8', size:1.6, speed:1.2, xp:4, shape:'slime', type:'ooze'},
   ochrejelly:{name:'Ochre Jelly',   hp:'6d10+36',ac:4, atk:4, dmg:'2d4',  color:'#c4a05a', size:1.5, speed:1.2, xp:5, shape:'slime', type:'ooze'},

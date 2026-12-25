@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Batch 7 preview</title>
+<style>
+html,body{margin:0;height:100%;background:#12141c;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#labels{position:fixed;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:18px;color:#efe9ff;font:14px/1.2 system-ui,sans-serif;text-shadow:0 1px 4px #000}
+#labels span{background:rgba(14,11,22,.72);border:1px solid rgba(163,255,18,.3);border-radius:8px;padding:4px 8px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<script src="../vendor/three-r170.min.js"></script>
+<script src="../js/rig.js"></script>
+<script src="../js/hero.js"></script>
+<script>
+const shot=new URLSearchParams(location.search).get('shot')||'tinker';
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas, antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#1a2230');
+scene.add(new THREE.HemisphereLight('#dce8ff','#3a3020',1.6));
+const sun=new THREE.DirectionalLight('#fff4d8',2.1); sun.position.set(3,6,4); scene.add(sun);
+const fill=new THREE.DirectionalLight('#8ad0ff',0.8); fill.position.set(-3,2,3); scene.add(fill);
+const camera=new THREE.PerspectiveCamera(32, innerWidth/innerHeight, 0.05, 40);
+const labels=document.getElementById('labels');
+function add(p, x){ const m=HERO.build(p); m.position.x=x; m.rotation.y=Math.PI; scene.add(m); return m; }
+if(shot==='tinker'){
+  add(HERO.PRESETS.tinker, 0);
+  camera.position.set(0.2, 1.0, 3.8);
+  camera.lookAt(0, 0.85, 0);
+} else {
+  const lineup=[
+    ['gahlyn', Object.assign(HERO.params('gahlyn'), {name:'Gahlyn'})],
+    ['catfolk', Object.assign(HERO.params('catfolk'), {name:"Catr'raan"})],
+    ['undeadcat', HERO.PRESETS.delroth],
+    ['elf', HERO.params('elf')],
+    ['dwarf', HERO.params('dwarf')],
+    ['gnome', HERO.params('gnome')]
+  ];
+  lineup.forEach((row,i)=>add(row[1], (i-2.5)*1.15));
+  camera.position.set(0, 1.15, 6.2);
+  camera.lookAt(0, 0.9, 0);
+  labels.innerHTML=lineup.map(r=>'<span>'+(r[1].name==='Delroth'?"Undead Catr'raan · Delroth":HERO.RACES[r[0]].label)+'</span>').join('');
+}
+let t=0;
+function frame(){ t+=1/60; scene.traverse(o=>{ if(o.userData&&o.userData.hero) HERO.animate(o, t, 0); }); renderer.render(scene, camera); requestAnimationFrame(frame); }
+frame();
+window.__ready=true;
+</script>
+</body>
+</html>

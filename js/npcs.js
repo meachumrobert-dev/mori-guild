@@ -46,7 +46,7 @@ const DEFS=[
    compliment:['Oh! Thank you. I calibrated myself this morning.'], unknown:['Hmm, out of my field. Ask me about crafting?','I\'d need more data for that.'],
    mori:'Mori is CL 6 at the bench. She can make arms and armor; most new adventurers can\'t yet.', delroth:'Caster level sixty. His crafting math breaks my abacus.', blight:'Corruption is not my field. Ask Sefa, at Havenwall.',
    topics:{'craft|bench|enchant|cl\\b|caster level|feat|lock':['At caster level 3 you can make wondrous items (cloak, boots, hat, amulet) and scrolls. Pick a base at the top, add one low spell, and keep the craft cost under your gold.']}}},
- {id:'grizzik', name:'Grizzik', short:'Grizzik', role:'goblin smith', home:'guild', existing:'grizzik', race:'goblin', voice:{pitch:1.5,rate:1.25}, shop:'forge',
+ {id:'grizzik', name:'Grizzik', short:'Grizzik', role:'Gahlyn smith', home:'guild', existing:'grizzik', race:'goblin', voice:{pitch:1.5,rate:1.25}, shop:'forge',
   sched:[[0,'work']], spots:{work:[[7.5,9]],eat:[7.5,9],sleep:[7.5,9]},
   P:{traits:'goblin smith, speaks of himself in third person, enthusiastic', greet:['Grizzik! Grizzik is Grizzik. Grizzik makes the hammer go BANG.'], again:['Friend {name}! Grizzik remembers you. You have ore? Grizzik smell ore.','Back! Grizzik happy. Forge happy. Everybody happy.'],
    bye:['Bye bye! Do not lick the anvil!','Go! Grizzik busy being amazing.'], self:['Grizzik is Guild smith. Mori brings ore, Grizzik makes swords and shirts and shields. Very good ones. Mostly.'],

@@ -28,6 +28,11 @@ function nameAt(town, i){
   const word=a===b?a:a+b;
   return word.charAt(0).toUpperCase()+word.slice(1);
 }
+function raceLabel(key){
+  if(typeof HERO!=='undefined'&&HERO.raceLabel) return HERO.raceLabel(key);
+  const map={human:'Humaen', elf:'Ael\'fyn', dwarf:'Dorv\'in', gnome:'Nho\'m', halfelf:'Haelf\'yn', halforc:'Haelf\'orkh', halfling:'Haef\'lyng', catfolk:'Catr\'raan', undeadcat:'Undead Catr\'raan', gahlyn:'Gahlyn'};
+  return map[key]||String(key||'');
+}
 function roster(town, pop){
   const n=countFor(pop);
   const people=[];
@@ -35,7 +40,7 @@ function roster(town, pop){
     const career=CAREERS[i%CAREERS.length];
     const race=['human','human','dwarf','elf','halfling'][i%5];
     const span=race==='dwarf'?400:race==='elf'?1000:race==='halfling'?150:80;
-    people.push({id:String(town)+'-'+i, town:String(town), career, name:nameAt(town, i), lod:'abstract', race, age:16+(i*3)%40, span});
+    people.push({id:String(town)+'-'+i, town:String(town), career, name:nameAt(town, i), lod:'abstract', race, raceLabel:raceLabel(race), age:16+(i*3)%40, span});
   }
   return people;
 }
@@ -56,6 +61,6 @@ function tick(people, town, hour, near){
   });
   return {shown, abstract:(people||[]).length-shown, moved, cap:MESH_CAP};
 }
-root.FOLK={CAREERS, JOB, MESH_CAP, countFor, roster, tick, nameAt};
+root.FOLK={CAREERS, JOB, MESH_CAP, countFor, roster, tick, nameAt, raceLabel};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.FOLK;
 })(typeof window!=='undefined'?window:globalThis);

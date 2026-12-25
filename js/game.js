@@ -148,7 +148,7 @@ starG.setAttribute('position',new T.Float32BufferAttribute(sp,3)); const stars=n
 function makeChar(p){ const g=HERO.build(p); g.userData.speed=0; return g; }
 const player={pos:new T.Vector3(S.player.x,0,S.player.z), model:null, vel:0, face:0, atkT:0};
 function rebuildPlayer(){ const parent=player.model&&player.model.parent; if(player.model&&parent) parent.remove(player.model);
-  player.model=makeChar(charById(CH.sel)); player.model.position.copy(player.pos); (parent||scene).add(player.model); }
+  player.model=makeChar(charById(CH.sel)); player.model.position.copy(player.pos); if(HERO.plantFeet) HERO.plantFeet(player.model, (x,z)=>W.height(x,z)); (parent||scene).add(player.model); }
 rebuildPlayer();
 const mori={model:makeChar(HERO.PRESETS.mori), pos:new T.Vector3(-2,0,-6), path:[], speed:4.2, face:0};
 scene.add(mori.model);
@@ -169,14 +169,14 @@ comps.forEach(c=>scene.add(c.model));
     m.position.set(b.x, h/2+(b.stilts?0.6:0), b.z); m.castShadow=true; m.name='trade-'+b.id; scene.add(m);
     if(b.stilts){ const leg=new T.Mesh(new T.BoxGeometry(0.2,0.8,0.2), new T.MeshStandardMaterial({color:'#4a3424'})); leg.position.set(b.x,0.4,b.z); scene.add(leg); }
     const c=document.createElement('canvas'); c.width=256; c.height=64; const g=c.getContext('2d'); g.fillStyle='#1a140c'; g.fillRect(0,0,256,64); g.fillStyle='#f4efe4'; g.font='28px sans-serif'; g.fillText(b.id, 12, 42);
-    const tex=new T.CanvasTexture(c); const s=new T.Sprite(new T.SpriteMaterial({map:tex, transparent:true, depthWrite:false})); s.position.set(b.x, h+1.2, b.z); s.scale.set(3.2,0.8,1); scene.add(s);
+    const tex=new T.CanvasTexture(c); const s=new T.Sprite(new T.SpriteMaterial({map:tex, transparent:true, depthWrite:false})); s.position.set(b.x, h+0.55, b.z+0.82); s.scale.set(1.35,0.32,1); s.name='trade-sign-'+b.id; s.userData.sign={w:1.35,h:0.32,door:0.7}; scene.add(s);
   });
 })();
 const trail=[]; // breadcrumb trail for follow-in-line
 const delroth={model:makeChar(HERO.PRESETS.delroth), line:0, t:0};
 { const sw=tav.userData.stageWorld; delroth.model.position.set(sw[0],1.1,sw[1]); delroth.model.rotation.y=Math.PI/2; scene.add(delroth.model); delroth.model.userData.npcAura=true; }
 const DELROTH_LINES=[
- "I am Delroth. Undead catfolk. Dread Necromancer of the sixtieth circle. And yes — the hat is load-bearing.",
+ "I am Delroth. Undead Catr'raan. Dread Necromancer of the sixtieth circle. And yes — the hat is load-bearing.",
  "Sixty levels. Do you know what sixty levels buys you? A permanent table at The Retired Bard and nobody asks why the rose is watching.",
  "Weirdness resistance five. That is the +5. The skull faces up so it can see the stars I outlived.",
  "Mori plants herbs. I plant… questions. Hers grow faster. I've made peace with that.",
@@ -186,7 +186,7 @@ const DELROTH_LINES=[
  "Bard on stage, necromancer in the wings. Every good tavern needs both. Buy Mori a Tokenbloom; she earned it.",
  "Craft yourself strider armor. Haste, cat's grace, longstrider, expeditious retreat. Run like your loot depends on it. It does."];
 const DOLL_LINES=["Hmph. Buy something or get off my lawn.","Five Life for one LARPy. No haggling. No refunds. No eye contact.","That's a knockoff. Obviously. You want it anyway, don't you.","I was here before the fence. I'll be here after the fence.","Wipe your boots. This is a stall, not a barn."];
-const GOB_LINES=["Grizzik hits metal. Metal gets better. Simple!","Dragon's breath, hot hot. Bring ore, Mori-lady.","Shiny chain shirt? Grizzik make. Grizzik ALWAYS make.","Goblin Armor Smith, certified. Certified by Grizzik."];
+const GOB_LINES=["Grizzik hits metal. Metal gets better. Simple!","Dragon's breath, hot hot. Bring ore, Mori-lady.","Shiny chain shirt? Grizzik make. Grizzik ALWAYS make.","Gahlyn Armor Smith, certified. Certified by Grizzik."];
 
 /* weeds */
 const weedGeo=new T.ConeGeometry(0.12,0.45,4), weedMat=HERO.M('#5fbf3a',{e:'#2a6a1a',ei:0.2}), weedFl=HERO.M('#e8ff5a',{e:'#a3ff12',ei:0.8});
@@ -256,7 +256,7 @@ S.structs.forEach(s=>{ if(PLOTS[s.plot]) placeStructure(s.type,s.plot,s.seed,tru
 /* ---------- inventory helpers ---------- */
 function rangedWeapon(it){ return !!(it&&window.GEAR&&GEAR.weaponOf(it.name).ranged); }
 function shieldSpell(it){ const spells=it&&it.spells||[]; return /glimmercloak/i.test(it&&it.name||'')||spells.some(n=>/^shield$/i.test(n)); }
-function addItem(it){ if(!it) return it; if(window.LIFECYCLE) LIFECYCLE.prepare(it, S.nid); if(window.EFFECTS) EFFECTS.price(it); if(it.kind==='potion'&&window.SRD&&SRD.potion&&/cure light wounds/i.test(it.name||'')){ const p=SRD.potion('clw'); it.name=p.name; it.value=p.value; it.fx=Object.assign({}, p.fx); it.kind='potion'; }
+function addItem(it){ if(!it) return it; const hadId=!!it.id; if(window.LIFECYCLE) LIFECYCLE.prepare(it, S.nid); if(!hadId) S.nid++; if(window.EFFECTS) EFFECTS.price(it); if(it.kind==='potion'&&window.SRD&&SRD.potion&&/cure light wounds/i.test(it.name||'')){ const p=SRD.potion('clw'); it.name=p.name; it.value=p.value; it.fx=Object.assign({}, p.fx); it.kind='potion'; }
   it.id=it.id&&String(it.id).indexOf('i')===0?it.id:('i'+(S.nid++)); if(!S.inv) S.inv=[]; S.inv.push(it);
   if(window.GEAR) it.slot=GEAR.slotOf(it);
   if(it.kind==='weapon'){ const bow=rangedWeapon(it); const cur=S.inv.find(x=>x.equipped&&x.kind==='weapon'&&x!==it&&rangedWeapon(x)===bow); if(!cur||itemScore(it)>itemScore(cur)){ if(cur) cur.equipped=false; it.equipped=true; } }
@@ -475,7 +475,7 @@ function renderJobs(){ const b=$('jobsBody'); if(!b||!$('jobsP').classList.conta
   h+='<div class="row"><label><input type="checkbox" id="trustCb" '+(S.trust?'checked':'')+'> Let Mori approve her own plans</label></div>';
   h+='<div class="sec">Gather</div><div class="row">'+Object.keys(GATHER).map(k=>'<button data-q="gather:'+k+'">'+GATHER[k].label+'</button>').join('')+'</div>';
   h+='<div class="sec">Brew · alchemy table</div><div class="row">'+Object.keys(BREWS).map(k=>'<button data-q="brew:'+k+'">'+BREWS[k].label+'<br><span class="small">'+fmt(BREWS[k].need)+'</span></button>').join('')+'</div>';
-  h+='<div class="sec">Forge · Grizzik, Goblin Armor Smith</div><div class="row">'+Object.keys(FORGES).map(k=>'<button data-q="forge:'+k+'">'+FORGES[k].label+'<br><span class="small">'+fmt(FORGES[k].need)+'</span></button>').join('')+'</div>';
+  h+='<div class="sec">Forge · Grizzik, Gahlyn Armor Smith</div><div class="row">'+Object.keys(FORGES).map(k=>'<button data-q="forge:'+k+'">'+FORGES[k].label+'<br><span class="small">'+fmt(FORGES[k].need)+'</span></button>').join('')+'</div>';
   if(window.STATIONS){ h+=STATIONS.panelHTML(); if(window.HERBAL) h+=HERBAL.panelBlends(STATIONS.potTier().id); }
   h+='<div class="sec">Build · grows the town</div><div class="row">'+Object.keys(W.STRUCTS).map(k=>'<button data-q="build:'+k+'">'+W.STRUCTS[k].label+'<br><span class="small">'+fmt(W.STRUCTS[k].cost)+'</span></button>').join('')+'</div>';
   h+='<div class="sec">World Seed · program the planet</div><div class="row"><button data-seednext="1">🌱 Next region Mori picks</button><button data-globe="1">🌍 Open the globe</button></div>';
@@ -1037,7 +1037,7 @@ function renderTablet(){ const el=$('tabletBody'); if(!el) return; const n=(S.ta
   $('tabTinker').onclick=()=>{ const has=(S.tablet.approved||[]).some(p=>p.note==='tinker persona'); if(!has){ tabletDraft=tinkerPack(); tabletResult=null; log('Run checks, then Approve, before Tinker can be worn.'); renderTablet(); return; } S.tablet.wear='tinker'; applyWorn(); save(); renderTablet(); };
   $('tabDraft').onclick=()=>{ tabletDraft=moriDraft(); tabletResult=null; renderTablet(); };
   $('tabTinkerDraft').onclick=()=>{ tabletDraft=tinkerPack(); tabletResult=null; renderTablet(); };
-  $('tabRun').onclick=()=>{ if(!tabletDraft){ tabletDraft=moriDraft(); } const slots=tabletSlots(); const tinker=tabletDraft.note==='tinker persona'; const cases=tinker?[{text:'hi', intent:'tinkerhi', includes:['tinker','gnome'], slots:{}},{text:'who rules here', intent:'ruler', includes:[slots.ruler, slots.name], slots}]:[{text:'who is the sovereign', intent:'ruler', includes:[slots.ruler, slots.name], slots}]; TABLET.check(tabletDraft, cases).then(r=>{ tabletResult=r; renderTablet(); }); };
+  $('tabRun').onclick=()=>{ if(!tabletDraft){ tabletDraft=moriDraft(); } const slots=tabletSlots(); const tinker=tabletDraft.note==='tinker persona'; const cases=tinker?[{text:'hi', intent:'tinkerhi', includes:['tinker','gahlyn'], slots:{}},{text:'who rules here', intent:'ruler', includes:[slots.ruler, slots.name], slots}]:[{text:'who is the sovereign', intent:'ruler', includes:[slots.ruler, slots.name], slots}]; TABLET.check(tabletDraft, cases).then(r=>{ tabletResult=r; renderTablet(); }); };
   $('tabYes').onclick=()=>{ if(!tabletResult||!tabletResult.pass||!tabletDraft){ log(!tabletDraft?'Ask Mori for a draft first.':!tabletResult?'Run the checks before you Approve.':'The runes reject this draft. Fix it, then Approve.'); return; } S.tablet.approved.push(tabletDraft); if(tabletDraft.note==='tinker persona') S.tablet.wear='tinker'; applyWorn(); save(); tabletDraft=null; tabletResult=null; log('The tablet keeps that finger.'); renderTablet(); };
   $('tabNo').onclick=()=>{ if(S.tablet&&S.tablet.approved.length){ const gone=S.tablet.approved.pop(); if(gone&&gone.note==='tinker persona') S.tablet.wear='mori'; } applyWorn(); save(); tabletResult=null; log('The last finger is gone.'); renderTablet(); };
 }
@@ -1327,7 +1327,7 @@ function updatePlayer(dt){
   // tavern floor/stage
   if(mode==='world'&&tav.userData.inside(player.pos.x,player.pos.z)) player.pos.y=Math.max(player.pos.y, tav.userData.floorY||0.15);
   if(mode==='world'&&S.mode==='seedfall'&&window.SEEDFALL){ const fy=SEEDFALL.floorAt(player.pos.x, player.pos.z); if(fy!=null) player.pos.y=fy; }
-  player.model.position.copy(player.pos); if(player.sit) player.model.position.y-=0.42; player.model.rotation.y=lerpAngle(player.model.rotation.y,player.face,Math.min(1,dt*12));
+  player.model.position.copy(player.pos); if(player.sit) player.model.position.y-=0.42; if(!player.sit&&HERO.plantFeet) HERO.plantFeet(player.model, (x,z)=>mode==='world'?groundY(x,z):0); player.model.rotation.y=lerpAngle(player.model.rotation.y,player.face,Math.min(1,dt*12));
   syncAura();
   HERO.animate(player.model, clockT, moving?Math.min(1.4,len*(1+stats().speed)):0);
   if(player.atkT>0){ player.atkT-=dt; const k=player.atkT/0.35; player.model.userData.hero.limbs.armR.rotation.x=-2.2*Math.sin(k*Math.PI); }
@@ -1559,7 +1559,9 @@ function crUI(){ const p=crEdit, L=!!p.locked;
   const dis=L?'disabled':'';
   let r=(L?'<div class="lock">🔒 Locked preset — identity is sealed. Press <b>Duplicate to edit</b> to make your own copy.</div>':'');
   r+='<div class="row"><label>Name <input id="crNm" value="'+p.name.replace(/"/g,'&quot;')+'" '+dis+' style="width:150px"></label></div>';
-  r+='<div class="sec">Race (3.5 SRD + Robert\'s world)</div><div class="row">'+Object.keys(HERO.RACES).map(k=>'<button data-race="'+k+'" '+dis+' class="'+(p.race===k?'pri':'')+'">'+HERO.RACES[k].label+'</button>').join('')+'</div>';
+  r+='<div class="sec">Race (3.5 SRD + Robert\'s world)</div><div class="row">'+Object.keys(HERO.RACES).map(k=>'<button data-race="'+k+'" title="'+(HERO.raceDrift?HERO.raceDrift(k):'')+'" '+dis+' class="'+(p.race===k?'pri':'')+'">'+HERO.RACES[k].label+'</button>').join('')+'</div>';
+  r+='<div class="small">Names drifted one or two sounds from the older words. Hover a race for the older name. Internal save keys stay the same.</div>';
+  r+='<div class="sec">Describe a look</div><div class="row"><input id="crDesign" placeholder="tall mossy gahlyn techmancer with glowing cyan goggles" '+dis+' style="flex:1"><button type="button" id="crDesignGo" '+dis+'>Apply</button></div>';
   r+='<div class="sec">Class (3.5 SRD · flavor only)</div><div class="row"><label>Class <select id="crCls" '+dis+'><option value="">—</option>'+SRD_CLASSES.map(c=>'<option '+(p.cls===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label><label>Flavor <input id="crFlav" value="'+String(p.flavor||'').replace(/"/g,'&quot;')+'" placeholder="e.g. crafting focus" '+dis+' style="width:120px"></label></div><div class="small">Classes are flair for now: your level is 3 + full dungeon clears (the boss portal), not rooms cleared ('+(S.roomClears||0)+' rooms, '+(S.clears||0)+' full clears). That level is your caster level at the Item bench.</div>';
   r+='<div class="sec">Persona card (NPCs read this)</div><div class="row"><label>Background <input id="crBg" value="'+String(p.background||'').replace(/"/g,'&quot;')+'" placeholder="e.g. guild orphan" '+dis+' style="width:140px"></label></div><div class="row"><label style="flex:1">Bio <input id="crBio" value="'+String(p.bio||'').replace(/"/g,'&quot;')+'" placeholder="one short line NPCs can quote" '+dis+' style="width:100%"></label></div>';
   r+='<div class="sec">Face & body</div>'+HERO.SLIDERS.map(([k,lab,mn,mx])=>'<div class="sl"><span>'+lab+'</span><input type="range" data-sl="'+k+'" min="'+mn+'" max="'+mx+'" step="0.01" value="'+(p[k]!==undefined?p[k]:0.5)+'" '+dis+'></div>').join('');
@@ -1590,6 +1592,7 @@ function crUI(){ const p=crEdit, L=!!p.locked;
   if($('crBg')) $('crBg').oninput=e=>{ p.background=e.target.value.slice(0,40); saveChars(); };
   if($('crBio')) $('crBio').oninput=e=>{ p.bio=e.target.value.slice(0,140); saveChars(); };
   R_.querySelectorAll('[data-race]').forEach(b=>b.onclick=()=>{ const keep={id:p.id,name:p.name,cls:p.cls,flavor:p.flavor,background:p.background,bio:p.bio}; Object.assign(p,HERO.params(b.dataset.race),keep); ch(); crUI(); });
+  if($('crDesignGo')) $('crDesignGo').onclick=()=>{ if(p.locked) return; const text=($('crDesign')&&$('crDesign').value)||''; const keep={id:p.id,name:p.name,cls:p.cls,flavor:p.flavor,background:p.background,bio:p.bio}; Object.assign(p, HERO.designFromText(text, p), keep); ch(); crUI(); log('HeroLock read that description.'); };
   R_.querySelectorAll('[data-sl]').forEach(s=>s.oninput=()=>{ p[s.dataset.sl]=+s.value; ch(); });
   R_.querySelectorAll('[data-col]').forEach(s=>s.oninput=()=>{ p[s.dataset.col]=s.value; ch(); });
   R_.querySelectorAll('[data-cb]').forEach(s=>s.onchange=()=>{ p[s.dataset.cb]=s.checked; if(s.dataset.cb==='scars'&&s.checked&&!p.scarHeavy) p.scarHeavy=0.5; ch(); });
@@ -1919,7 +1922,7 @@ function render(day){ IMPOSTORS.setLight(0.32+0.68*day);
     HERO.animate(delroth.model,clockT,0); delroth.model.userData.hero.limbs.armR.rotation.x=-0.6-Math.sin(clockT*1.3)*0.5; delroth.model.userData.hero.limbs.armR.rotation.z=0.3;
     // labels
     const dP=delroth.model.position; const dd=Math.hypot(dP.x-player.pos.x,dP.z-player.pos.z);
-    if(dd<16){ delroth.t+=1/60; if(delroth.t>7){ delroth.t=0; delroth.line=(delroth.line+1)%DELROTH_LINES.length; } project(dP,2.4*1.0,lblD,'<b>Delroth</b> <span class="small">Undead Catfolk Dread Necromancer · Lv 60 (epic)</span><br>“'+DELROTH_LINES[delroth.line]+'”'); } else lblD.style.display='none';
+    if(dd<16){ delroth.t+=1/60; if(delroth.t>7){ delroth.t=0; delroth.line=(delroth.line+1)%DELROTH_LINES.length; } project(dP,2.4*1.0,lblD,'<b>Delroth</b> <span class="small">Undead Catr\'raan Dread Necromancer · Lv 60 (epic)</span><br>“'+DELROTH_LINES[delroth.line]+'”'); } else lblD.style.display='none';
     project(mori.pos,2.1,lblM, S.blue?'💤 zzz…':'<b>Mori</b>'+(curJob&&!curJob.idle?' · '+jobLabel(curJob):''));
     const dl=W.STATIONS.doll; if(Math.hypot(dl.x-player.pos.x,dl.z-player.pos.z)<7) project(new T.Vector3(dl.x,0,dl.z),2.2,lblDoll,'🪆 “'+DOLL_LINES[Math.floor(clockT/6)%DOLL_LINES.length]+'”'); else lblDoll.style.display='none';
     paintThreatFog();

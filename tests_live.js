@@ -76,7 +76,7 @@ ctx.document={
 };
 vm.createContext(ctx);
 function load(p){ vm.runInContext(fs.readFileSync(p,'utf8'), ctx, {filename:p}); }
-['vendor/three-r170.min.js','js/hero.js','js/planet.js','js/lumber.js','js/ores.js','js/roads.js','js/portals.js','js/grounded.js','js/houses.js','js/recipes.js','js/seedworld.js'].forEach(load);
+['vendor/three-r170.min.js','js/rig.js','js/hero.js','js/planet.js','js/lumber.js','js/ores.js','js/roads.js','js/portals.js','js/grounded.js','js/houses.js','js/recipes.js','js/seedworld.js'].forEach(load);
 const scene=new ctx.THREE.Scene();
 scene.add(new ctx.THREE.HemisphereLight('#cfe8ff','#3a5a2a',1));
 scene.add(new ctx.THREE.DirectionalLight('#fff2d0',2));

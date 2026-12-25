@@ -55,11 +55,23 @@ function slope(heightAt, x, z){
   const dx=heightAt(x+e,z)-heightAt(x-e,z), dz=heightAt(x,z+e)-heightAt(x,z-e);
   return Math.max(0, Math.min(1, Math.hypot(dx,dz)/(e*2)));
 }
-function shade(r, g, b, sl, ao){
-  const rock=Math.max(0, Math.min(1, (sl-0.22)/0.4));
+function shade(r, g, b, sl, ao, height){
+  const rock=Math.max(0, Math.min(1, (sl-0.18)/0.38));
+  const high=Math.max(0, Math.min(1, ((height==null?0:height)-8)/28));
   let R=r*(1-rock)+0.46*rock, G=g*(1-rock)+0.43*rock, B=b*(1-rock)+0.38*rock;
+  R=R*(1-high*0.25)+0.42*high*0.25; G=G*(1-high*0.25)+0.40*high*0.25; B=B*(1-high*0.2)+0.36*high*0.2;
+  const dirt=Math.max(0, Math.min(1, sl*0.55));
+  R=R*(1-dirt*0.18)+0.38*dirt*0.18; G=G*(1-dirt*0.18)+0.32*dirt*0.18; B=B*(1-dirt*0.12)+0.22*dirt*0.12;
   const k=1-Math.max(0, Math.min(0.42, (ao==null?0.24:ao)*sl + sl*0.12));
   return [R*k, G*k, B*k];
+}
+function rockTint(seed, ny){
+  const n=((Math.sin(seed*12.9898)*43758.5453)%1+1)%1;
+  const strata=0.5+0.5*Math.sin(seed*0.7);
+  let r=0.38+n*0.16+strata*0.08, g=0.36+n*0.12, b=0.32+n*0.1;
+  if(ny>0.55){ r=r*0.55+0.28; g=g*0.45+0.42; b=b*0.55+0.18; }
+  const crack=n>0.82?0.72:1;
+  return [r*crack, g*crack, b*crack];
 }
 function applyRenderer(renderer, T, name){
   const p=preset(name);
@@ -111,9 +123,9 @@ function scatter(T, heightAt, opt, origin){
     g.add(im);
   }
   fill(opt.grass|0, new T.ConeGeometry(0.07, 0.42, 4), new T.MeshLambertMaterial({color:'#3d7a34'}), true);
-  fill(opt.rocks|0, new T.DodecahedronGeometry(0.22, 0), new T.MeshLambertMaterial({color:'#8a8478'}), false);
+  fill(opt.rocks|0, new T.DodecahedronGeometry(0.22, 0), new T.MeshLambertMaterial({color:'#8a8478', vertexColors:false}), false);
   return g;
 }
-root.LOOK={PRESET, pick, preset, fog, grade, clockFace, slope, shade, applyRenderer, makeSky, paintSky, scatter};
+root.LOOK={PRESET, pick, preset, fog, grade, clockFace, slope, shade, rockTint, applyRenderer, makeSky, paintSky, scatter};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.LOOK;
 })(typeof window!=='undefined'?window:globalThis);

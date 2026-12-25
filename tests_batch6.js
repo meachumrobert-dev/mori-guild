@@ -32,7 +32,7 @@ vm.createContext(ctx);
 function load(p){ vm.runInContext(fs.readFileSync(p,'utf8'), ctx, {filename:p}); }
 ctx.performance={now:()=>Date.now()};
 ctx.TWOSPEED={part(){ return {}; }, merge(){ return {}; }, bg(){}, fg(){}, warm(){ return false; }, isWarm(){ return true; }, register(){}, SFX:{play(){}}};
-['vendor/three-r170.min.js','js/hero.js','js/planet.js','js/lumber.js','js/ores.js','js/twospeed.js','js/recipes.js','js/herbal.js','js/gather.js','js/craft.js','js/workshop.js','js/npcs.js'].forEach(p=>{ try{ load(p); }catch(e){ console.error('load fail', p, e.message); } });
+['vendor/three-r170.min.js','js/rig.js','js/hero.js','js/planet.js','js/lumber.js','js/ores.js','js/twospeed.js','js/recipes.js','js/herbal.js','js/gather.js','js/craft.js','js/workshop.js','js/npcs.js'].forEach(p=>{ try{ load(p); }catch(e){ console.error('load fail', p, e.message); } });
 
 /* ---------- P0 terraform plan binds the spot ---------- */
 const tf=fs.readFileSync('./js/terraform.js','utf8');

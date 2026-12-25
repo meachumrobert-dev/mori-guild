@@ -15,16 +15,20 @@ function mesh(g, m, x,y,z, p){ const o=new T.Mesh(g,m); o.position.set(x||0,y||0
 function sph(r, ws, hs){ return new T.SphereGeometry(r, ws||14, hs||10); }
 
 const RACES = {
-  human:   {label:'Human',   skin:'#d9a982', hair:'#4a2f1f', eyeGlow:'#5aa0ff', glow:0.0, earSize:0.4, earAngle:0, hornLen:0, hornCurve:0.3, height:1.0, hairStyle:'short', beard:false, tail:false, muzzle:false, catEars:false, pointy:0},
-  elf:     {label:'Elf',     skin:'#f0cfb0', hair:'#e8dcb0', eyeGlow:'#8affd0', glow:0.3, earSize:0.75, earAngle:0.35, hornLen:0, hornCurve:0.3, height:1.05, hairStyle:'long', beard:false, tail:false, muzzle:false, catEars:false, pointy:1, jawWidth:0.3, cheek:0.7, eyeAngle:0.5},
-  dwarf:   {label:'Dwarf',   skin:'#c98d6a', hair:'#8a3b1c', eyeGlow:'#ffb347', glow:0.0, earSize:0.55, earAngle:0, hornLen:0, hornCurve:0.3, height:0.82, hairStyle:'short', beard:true, tail:false, muzzle:false, catEars:false, pointy:0, jawWidth:0.85, noseLen:0.7, brow:-0.4},
-  gnome:   {label:'Gnome',   skin:'#e2b48f', hair:'#d94f8a', eyeGlow:'#56c8ff', glow:0.1, earSize:0.7, earAngle:0.2, hornLen:0, hornCurve:0.3, height:0.66, hairStyle:'short', beard:false, tail:false, muzzle:false, catEars:false, pointy:0.45, noseLen:0.95, eyeSize:0.8},
-  halfelf: {label:'Half-elf',skin:'#e6be9a', hair:'#3b2a4a', eyeGlow:'#7fd8a0', glow:0.1, earSize:0.55, earAngle:0.2, hornLen:0, hornCurve:0.3, height:1.0, hairStyle:'long', beard:false, tail:false, muzzle:false, catEars:false, pointy:0.4, cheek:0.6},
-  halforc: {label:'Half-orc',skin:'#8a9a6a', hair:'#151515', eyeGlow:'#ff5a3a', glow:0.2, earSize:0.6, earAngle:0.3, hornLen:0, hornCurve:0.3, height:1.06, hairStyle:'wolfcut', beard:false, tail:false, muzzle:false, catEars:false, pointy:0.5, jawWidth:0.95, brow:-0.6, noseLen:0.3, tusks:true},
-  halfling:{label:'Halfling',skin:'#e0ac84', hair:'#6a3d1e', eyeGlow:'#6aa0ff', glow:0.0, earSize:0.55, earAngle:0.15, hornLen:0, hornCurve:0.3, height:0.6, hairStyle:'short', beard:false, tail:false, muzzle:false, catEars:false, pointy:0.3, eyeSize:0.75, cheek:0.7},
-  catfolk: {label:'Catfolk', skin:'#c88a4a', hair:'#7a4a22', eyeGlow:'#9cff57', glow:0.6, earSize:0.6, earAngle:0.1, hornLen:0, hornCurve:0.3, height:0.97, hairStyle:'none', beard:false, tail:true, muzzle:true, catEars:true, pointy:0, eyeSize:0.65, eyeAngle:0.35},
-  undeadcat:{label:'Undead Catfolk', skin:'#4a4d4a', hair:'#1a1a1c', eyeGlow:'#39ff6a', glow:1.0, earSize:0.6, earAngle:0.25, hornLen:0, hornCurve:0.3, height:0.97, hairStyle:'none', beard:false, tail:true, muzzle:true, catEars:true, pointy:0, eyeSize:0.6, eyeAngle:0.45, undead:true, scars:true}
+  human:   {label:'Humaen', plural:'Humaens', driftFrom:'Human', skin:'#d9a982', hair:'#4a2f1f', eyeGlow:'#5aa0ff', glow:0.0, earSize:0.4, earAngle:0, hornLen:0, hornCurve:0.3, height:1.0, hairStyle:'short', beard:false, tail:false, muzzle:false, catEars:false, pointy:0},
+  elf:     {label:'Ael\'fyn', plural:'Ael\'fyn', driftFrom:'Elven', skin:'#f0cfb0', hair:'#e8dcb0', eyeGlow:'#8affd0', glow:0.3, earSize:0.75, earAngle:0.35, hornLen:0, hornCurve:0.3, height:1.05, hairStyle:'long', beard:false, tail:false, muzzle:false, catEars:false, pointy:1, jawWidth:0.3, cheek:0.7, eyeAngle:0.5},
+  dwarf:   {label:'Dorv\'in', plural:'Dorv\'in', driftFrom:'Dwarven', skin:'#c98d6a', hair:'#8a3b1c', eyeGlow:'#ffb347', glow:0.0, earSize:0.55, earAngle:0, hornLen:0, hornCurve:0.3, height:0.82, hairStyle:'short', beard:true, tail:false, muzzle:false, catEars:false, pointy:0, jawWidth:0.85, noseLen:0.7, brow:-0.4},
+  gnome:   {label:'Nho\'m', plural:'Nho\'ms', driftFrom:'Gnome', skin:'#e2b48f', hair:'#d94f8a', eyeGlow:'#56c8ff', glow:0.1, earSize:0.7, earAngle:0.2, hornLen:0, hornCurve:0.3, height:0.66, hairStyle:'short', beard:false, tail:false, muzzle:false, catEars:false, pointy:0.45, noseLen:0.95, eyeSize:0.8},
+  halfelf: {label:'Haelf\'yn', plural:'Haelf\'yn', driftFrom:'Half-elf', skin:'#e6be9a', hair:'#3b2a4a', eyeGlow:'#7fd8a0', glow:0.1, earSize:0.55, earAngle:0.2, hornLen:0, hornCurve:0.3, height:1.0, hairStyle:'long', beard:false, tail:false, muzzle:false, catEars:false, pointy:0.4, cheek:0.6},
+  halforc: {label:'Haelf\'orkh', plural:'Haelf\'orkh', driftFrom:'Half-orc', skin:'#8a9a6a', hair:'#151515', eyeGlow:'#ff5a3a', glow:0.2, earSize:0.6, earAngle:0.3, hornLen:0, hornCurve:0.3, height:1.06, hairStyle:'wolfcut', beard:false, tail:false, muzzle:false, catEars:false, pointy:0.5, jawWidth:0.95, brow:-0.6, noseLen:0.3, tusks:true},
+  halfling:{label:'Haef\'lyng', plural:'Haef\'lyngs', driftFrom:'Halfling', skin:'#e0ac84', hair:'#6a3d1e', eyeGlow:'#6aa0ff', glow:0.0, earSize:0.55, earAngle:0.15, hornLen:0, hornCurve:0.3, height:0.6, hairStyle:'short', beard:false, tail:false, muzzle:false, catEars:false, pointy:0.3, eyeSize:0.75, cheek:0.7},
+  catfolk: {label:'Catr\'raan', plural:'Catr\'raans', driftFrom:'Catfolk', skin:'#c88a4a', hair:'#7a4a22', eyeGlow:'#9cff57', glow:0.6, earSize:0.6, earAngle:0.1, hornLen:0, hornCurve:0.3, height:0.97, hairStyle:'none', beard:false, tail:true, muzzle:true, catEars:true, pointy:0, eyeSize:0.65, eyeAngle:0.35},
+  undeadcat:{label:'Undead Catr\'raan', plural:'Undead Catr\'raans', driftFrom:'Undead Catfolk', skin:'#4a4d4a', hair:'#1a1a1c', eyeGlow:'#39ff6a', glow:1.0, earSize:0.6, earAngle:0.25, hornLen:0, hornCurve:0.3, height:0.97, hairStyle:'none', beard:false, tail:true, muzzle:true, catEars:true, pointy:0, eyeSize:0.6, eyeAngle:0.45, undead:true, scars:true},
+  gahlyn:  {label:'Gahlyn', plural:'Gahlyns', driftFrom:'Goblin', skin:'#6d8c4d', hair:'#1d201c', eyeGlow:'#e0b040', glow:0.45, earSize:0.85, earAngle:0.4, hornLen:0, hornCurve:0.3, height:0.72, hairStyle:'wolfcut', beard:false, tail:false, muzzle:false, catEars:false, pointy:1, jawWidth:0.42, cheek:0.45, eyeAngle:0.25, eyeSize:0.7, noseLen:0.55}
 };
+function raceLabel(key){ const r=RACES[key]; return r?r.label:String(key||''); }
+function racePlural(key){ const r=RACES[key]; return r?(r.plural||r.label):String(key||''); }
+function raceDrift(key){ const r=RACES[key]; return r&&r.driftFrom?('drifted from '+r.driftFrom):''; }
 const DEFAULTS = {jawWidth:0.5, cheek:0.5, eyeAngle:0.2, eyeSize:0.5, eyeSpacing:0.5, brow:0, noseLen:0.5,
   scars:false, scarHeavy:0.5, top:'#efe6d2', armor:'#6b4a2b', boots:'#5a3b22', tape:'#facc15', hat:'none', veil:false,
   corset:false, pauldron:false, bootStyle:'plain', robe:false};
@@ -36,13 +40,17 @@ const SLIDERS = [
 function params(race, over){ return Object.assign({name:'Hero', race}, DEFAULTS, RACES[race]||RACES.human, over||{}); }
 
 const PRESETS = {
-  delroth: Object.assign(params('undeadcat'), {id:'preset_delroth', name:'Delroth', title:'Undead Catfolk Dread Necromancer · Lv 60 (epic)', locked:true,
+  delroth: Object.assign(params('undeadcat'), {id:'preset_delroth', name:'Delroth', title:'Undead Catr\'raan Dread Necromancer · Lv 60 (epic)', locked:true,
     skin:'#2a2a2f', hair:'#0d0d10', eyeGlow:'#39ff6a', glow:1, scars:true, scarHeavy:1, kit:'delroth',
     jawWidth:0.62, cheek:0.75, eyeAngle:0.55, eyeSize:0.62, eyeSpacing:0.48, brow:-0.55, noseLen:0.45,
     earSize:0.72, earAngle:0.25, height:1.0, hairStyle:'wolfcut', top:'#1a1a1f', armor:'#26262c', boots:'#111114', tape:'#3a3a40',
     hat:'plus5', corset:false, pauldron:true, bootStyle:'stomper', robe:false}),
   mori: Object.assign(params('human'), {id:'preset_mori', name:'Mori', locked:true, skin:'#e7bf9b', hair:'#2e5d2a', eyeGlow:'#a3ff12', glow:0.5,
-    top:'#efe6d2', armor:'#7a5230', boots:'#6b4426', veil:true, hairStyle:'long', jawWidth:0.35, cheek:0.6, eyeSize:0.7, height:0.95})
+    top:'#efe6d2', armor:'#7a5230', boots:'#6b4426', veil:true, hairStyle:'long', jawWidth:0.35, cheek:0.6, eyeSize:0.7, height:0.95}),
+  tinker: Object.assign(params('gahlyn'), {id:'preset_tinker', name:'Tinker Gearwhistle', title:'Gahlyn Techmancer', locked:true,
+    skin:'#6d8c4d', hair:'#1d201c', eyeGlow:'#e0b040', glow:0.55, kit:'gahlyn',
+    jawWidth:0.4, cheek:0.42, eyeAngle:0.2, eyeSize:0.72, height:0.72, hairStyle:'wolfcut',
+    top:'#3d322c', armor:'#3a2c24', boots:'#2a221c', tape:'#a38a62', pointy:1, earSize:0.9, earAngle:0.45})
 };
 
 /* tapered tube (for horns / tails) */
@@ -135,7 +143,7 @@ function delrothKit(p, U, torso, body){
     mesh(new T.BoxGeometry(0.002,0.015,0.001), M('#111'), 0,0.006,0.007, w); const hh=mesh(new T.BoxGeometry(0.002,0.011,0.001), M('#111'), 0.003,0,0.007, w); hh.rotation.z=-1.2+i;
     const ch=mesh(new T.TorusGeometry(0.045,0.002,3,12,Math.PI), gold, 0.045*(x<0?1:-1),0.01,0, w); ch.rotation.z=Math.PI; });
   // twisted black staff with a scorpion emblem in a crescent + crystal
-  const st=new T.Group(); st.position.set(0.05,-0.53,0.07); st.rotation.z=-0.14; U.limbs.armR.add(st); U.staff=st;
+  const st=new T.Group(); st.position.set(0.05,-0.53,0.07); st.rotation.z=-0.14; (U.sockets&&U.sockets['Weapon.R']||U.limbs.armR).add(st); U.staff=st;
   const pts=[]; for(let i=0;i<=10;i++){ const t=i/10; pts.push(new T.Vector3(Math.sin(t*9)*0.012,(t-0.42)*1.7,Math.cos(t*9)*0.012)); }
   const shaft=mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),24,0.017,6,false), M('#0d0d10'), 0,0,0, st);
   const vine=[]; for(let i=0;i<=40;i++){ const t=i/40; vine.push(new T.Vector3(Math.cos(t*30)*0.024,(t-0.42)*1.7,Math.sin(t*30)*0.024)); }
@@ -256,53 +264,79 @@ function buildHead(p, U){
 /* ---------- full character ---------- */
 function build(p){
   p=Object.assign({}, DEFAULTS, RACES[p.race]||RACES.human, p);
+  const R=typeof RIG!=='undefined'?RIG:(typeof window!=='undefined'?window.RIG:null);
+  if(R&&R.buildRig){
+    const root=R.buildRig(p, {M, shade});
+    const U=root.userData.hero;
+    if(p.kit==='delroth') delrothKit(p,U,U.torso,U.body);
+    if(p.hat==='plus5'&&U.bones&&U.bones.HeadGear){ const h=buildHat(); h.position.set(0,0.02,-0.01); h.rotation.x=-0.08; h.scale.setScalar(0.88); U.bones.HeadGear.add(h); U.hat=h; }
+    if(p.veil&&U.head){
+      const vm=M('#3fbf5a',{e:'#1f7a2c',ei:0.35, op:0.72, side:T.DoubleSide});
+      mesh(new T.CylinderGeometry(0.15,0.27,0.5,16,1,true,Math.PI*0.3,Math.PI*1.4), vm, 0,-0.12,-0.02, U.head);
+      mesh(new T.TorusGeometry(0.135,0.012,6,24), M('#7dff8f',{e:'#3aff6a',ei:0.6}), 0,0.07,0, U.head).rotation.x=Math.PI/2-0.15;
+    }
+    if(p.kit==='delroth'&&U.head){ [-1,1].forEach(s=>{ const f=mesh(new T.ConeGeometry(0.007,0.03,4), M('#e8e4da'), s*0.022,-0.082,0.128, U.head); f.rotation.x=Math.PI; });
+      const sm2=M('#b3121f',{e:'#6a0008',ei:0.6}); [[0.0,0.11,0.07,0.12,0.3,-0.9],[-0.04,0.12,0.03,0.1,-0.5,-1.2],[0.07,0.08,0.06,0.1,0.9,-0.7],[-0.075,0.0,0.1,0.08,1.4,-0.2],[0.03,-0.02,0.128,0.07,-1.0,-0.1]].forEach(([x,y,z,l,r,rx])=>{ const sc=mesh(new T.BoxGeometry(0.007,l,0.006), sm2, x,y,z, U.head); sc.rotation.z=r; sc.rotation.x=rx; }); }
+    if(p.scars&&U.head){
+      const sm=M('#9e1420',{e:'#5a0008',ei:0.5});
+      const sc=[[0.05,0.03,0.13,0.11,0.6],[-0.06,-0.03,0.125,0.07,-0.9],[0.0,0.06,0.13,0.05,0.2],[0.085,-0.05,0.11,0.06,1.1]];
+      sc.slice(0, p.scarHeavy>0.6?4:2).forEach(([x,y,z,l,r])=>{ const s=mesh(new T.BoxGeometry(0.006,l,0.006), sm, x,y,z, U.head); s.rotation.z=r; s.rotation.x=-0.2; });
+    }
+    if(p.pauldron&&U.torso){ const pd=new T.Group(); pd.position.set(0.18,0.12,0); U.torso.add(pd);
+      mesh(new T.SphereGeometry(0.1,12,8,0,Math.PI*2,0,Math.PI/2), M(p.armor), 0,0,0, pd).scale.set(1,0.8,1); }
+    root.traverse(o=>{ if(o.isMesh){ o.castShadow=true; } });
+    return root;
+  }
   const U={limbs:{}}; const root=new T.Group(); root.userData.hero=U; root.userData.params=p;
   const body=new T.Group(); body.scale.setScalar(p.height); root.add(body); U.body=body;
-  const skin=M(p.skin), top=M(p.top), arm=M(p.armor), boot=M(p.boots);
-  // legs
-  ['L','R'].forEach((side,i)=>{ const s=i?1:-1; const leg=new T.Group(); leg.position.set(s*0.09,0.86,0); body.add(leg);
-    mesh(new T.CapsuleGeometry(0.06,0.6,4,8), M(shade(p.top==='#efe6d2'?'#6b4a2b':p.top,0.75)), 0,-0.38,0, leg);
-    const st=p.bootStyle==='stomper';
-    mesh(new T.BoxGeometry(st?0.15:0.12, st?0.2:0.13, st?0.25:0.2), boot, 0,-0.8+(st?0.04:0),0.04, leg);
-    if(st){ mesh(new T.BoxGeometry(0.16,0.05,0.27), M('#0a0a0a'), 0,-0.85,0.045, leg); mesh(new T.BoxGeometry(0.155,0.02,0.02), M('#777'), 0,-0.72,0.12, leg); }
-    U.limbs['leg'+side]=leg; });
-  // torso
-  const torso=new T.Group(); torso.position.y=0.86; body.add(torso); U.torso=torso;
-  mesh(new T.CapsuleGeometry(0.17,0.32,4,12), top, 0,0.3,0, torso).scale.set(1,1,0.68);
-  mesh(new T.CylinderGeometry(0.16,0.17,0.12,12), M(shade(p.armor,0.8)), 0,0.04,0, torso).scale.z=0.75; // belt/hips
-  mesh(new T.BoxGeometry(0.06,0.06,0.03), M(p.tape), 0.12,0.05,0.12, torso); // tape measure on belt
-  if(p.corset){ const c=mesh(new T.CylinderGeometry(0.168,0.158,0.2,14), arm, 0,0.2,0, torso); c.scale.z=0.72;
-    for(let i=0;i<4;i++) mesh(new T.BoxGeometry(0.07,0.006,0.01), M('#c9a227'), 0,0.13+i*0.045,0.122, torso); }
-  if(p.robe){ const r=mesh(new T.CylinderGeometry(0.19,0.3,0.62,14,1,true), M(shade(p.top,1.0),{side:T.DoubleSide}), 0,-0.2,0, torso); r.scale.z=0.8; }
-  mesh(new T.CylinderGeometry(0.05,0.06,0.08,10), skin, 0,0.56,0, torso);
-  // arms
-  ['L','R'].forEach((side,i)=>{ const s=i?1:-1; const a=new T.Group(); a.position.set(s*0.22,0.5,0); torso.add(a);
-    mesh(new T.CapsuleGeometry(0.05,0.42,4,8), top, 0,-0.25,0, a);
-    mesh(sph(0.05,10,8), skin, 0,-0.52,0, a);
-    if(p.scars){ for(let k=0;k<(p.scarHeavy>0.6?3:1);k++){ const sc=mesh(new T.BoxGeometry(0.105,0.006,0.008), M('#9e1420',{e:'#5a0008',ei:0.5}), 0,-0.15-k*0.09,0.0, a); sc.rotation.z=0.4; sc.rotation.y=s*0.6; } }
-    U.limbs['arm'+side]=a; });
-  if(p.pauldron){ const pd=new T.Group(); pd.position.set(0.24,0.55,0); torso.add(pd);
-    mesh(new T.SphereGeometry(0.1,12,8,0,Math.PI*2,0,Math.PI/2), arm, 0,0,0, pd).scale.set(1,0.8,1);
-    for(let i=0;i<3;i++){ const sp=mesh(new T.ConeGeometry(0.015,0.07,5), M('#9a9aa2'), -0.03+i*0.03,0.07,0, pd); sp.rotation.z=-0.3; } }
-  if(p.undead){ for(let i=0;i<3;i++){ const rib=mesh(new T.TorusGeometry(0.12,0.006,4,16,Math.PI*0.9), M('#2a0a0e',{e:'#39ff6a',ei:0.15}), 0,0.28+i*0.06,0.03, torso); rib.rotation.z=Math.PI*0.05; rib.rotation.y=0; rib.scale.z=0.6; } }
-  if(p.tail){ const tc=new T.CatmullRomCurve3([new T.Vector3(0,0,0),new T.Vector3(0,-0.15,-0.15),new T.Vector3(0,-0.2,-0.38),new T.Vector3(0,0.05,-0.55)]);
-    const tl=mesh(taperTube(tc, p.muzzle?0.035:0.018, p.muzzle?0.022:0.006, 12, 6), p.muzzle?skin:M(shade(p.skin,0.8)), 0,0.02,-0.1, torso); U.tail=tl;
-    if(!p.muzzle){ const sp=mesh(new T.ConeGeometry(0.03,0.06,3), M('#2a1a1a'), 0,0.07,-0.65, torso); sp.rotation.x=-0.6; } }
-  if(p.kit==='delroth') delrothKit(p,U,torso,body);
-  // head
-  const head=buildHead(p,U); head.position.set(0,0.78,0.0); torso.add(head); U.head=head;
-  root.traverse(o=>{ if(o.isMesh){ o.castShadow=true; } });
+  const head=buildHead(p,U); head.position.set(0,1.64,0); body.add(head); U.head=head;
   return root;
+}
+
+function designFromText(text, base){
+  const t=String(text||'').toLowerCase();
+  const out=Object.assign({}, base||params('human'));
+  const raceMap=[
+    [/gahlyn|goblin|techmancer/, 'gahlyn'],
+    [/undead\s*catr|undead\s*cat/, 'undeadcat'],
+    [/catr'?raan|catfolk|cat folk/, 'catfolk'],
+    [/ael'?fyn|\belf\b|elven/, 'elf'],
+    [/dorv'?in|\bdwarf/, 'dwarf'],
+    [/nho'?m|\bgnome/, 'gnome'],
+    [/haelf'?yn|half-?elf/, 'halfelf'],
+    [/haelf'?orkh|half-?orc/, 'halforc'],
+    [/haef'?lyng|halfling/, 'halfling'],
+    [/humaen|\bhuman\b/, 'human']
+  ];
+  raceMap.some(([rx, key])=>{ if(rx.test(t)){ Object.assign(out, params(key), {race:key}); return true; } return false; });
+  if(/\btall\b/.test(t)) out.height=Math.min(1.1, (out.height||1)+0.08);
+  if(/\bshort\b|\bsmall\b/.test(t)) out.height=Math.max(0.6, (out.height||1)-0.08);
+  if(/moss|olive|green skin/.test(t)) out.skin='#6d8c4d';
+  if(/charcoal|dark hair|black hair/.test(t)) out.hair='#1d201c';
+  if(/gold eyes|amber/.test(t)) out.eyeGlow='#e0b040';
+  if(/cyan/.test(t)) out.eyeGlow='#56c8ff';
+  if(/green eyes|fel/.test(t)) out.eyeGlow='#39ff6a';
+  if(/goggle/.test(t)) out.kit=out.race==='gahlyn'?'gahlyn':out.kit;
+  if(/techmancer|artificer/.test(t) && out.race==='gahlyn') out.kit='gahlyn';
+  if(/scar/.test(t)) out.scars=true;
+  if(/long hair/.test(t)) out.hairStyle='long';
+  if(/wolf/.test(t)) out.hairStyle='wolfcut';
+  out.designText=String(text||'');
+  return out;
 }
 
 const tmpBlink={};
 function animate(root, t, speed){
   const U=root.userData.hero; if(!U) return;
-  const sw=Math.sin(t*9)*Math.min(1,speed||0)*0.7;
-  if(U.limbs.legL){ U.limbs.legL.rotation.x=sw; U.limbs.legR.rotation.x=-sw; U.limbs.armL.rotation.x=-sw*0.8; U.limbs.armR.rotation.x=sw*0.8; }
-  if(U.torso) U.torso.position.y=0.86+Math.sin(t*2)*0.006+(speed>0.1?Math.abs(Math.sin(t*9))*0.02:0);
+  const R=typeof RIG!=='undefined'?RIG:(typeof window!=='undefined'?window.RIG:null);
+  if(R&&U.mixer){ R.tick(root, t, speed); }
+  else {
+    const sw=Math.sin(t*9)*Math.min(1,speed||0)*0.7;
+    if(U.limbs.legL){ U.limbs.legL.rotation.x=sw; U.limbs.legR.rotation.x=-sw; U.limbs.armL.rotation.x=-sw*0.8; U.limbs.armR.rotation.x=sw*0.8; }
+    if(U.torso && U.torso.position) U.torso.position.y=0.86+Math.sin(t*2)*0.006+(speed>0.1?Math.abs(Math.sin(t*9))*0.02:0);
+  }
   if(U.wisp){ U.wisp.material.opacity=(U.kitWisp?0.02:0.05)+Math.sin(t*1.7)*(U.kitWisp?0.01:0.03); }
-  if(U.tail) U.tail.rotation.y=Math.sin(t*2.2)*0.35;
+  if(U.tail && U.tail.rotation) U.tail.rotation.y=Math.sin(t*2.2)*0.35;
   if(U.irisMat && U.glow>0.4) U.irisMat.emissiveIntensity=0.6+U.glow*0.9+Math.sin(t*3)*0.25;
   if(U.hat){ const r=U.hat.userData.rose; const bl=(t%3.2)<0.14; r.userData.eye.forEach(e=>e.scale.y=bl?0.12:1);
     U.hat.userData.tag.rotation.z=Math.sin(t*2.5)*0.25; }
@@ -310,5 +344,5 @@ function animate(root, t, speed){
   if(U.crystal){ U.crystal.rotation.y=t*1.5; U.crystal.material.emissiveIntensity=0.9+Math.sin(t*4)*0.3; }
 }
 
-window.HERO={RACES, DEFAULTS, SLIDERS, PRESETS, params, build, animate, M, shade, textTex, taperTube};
+window.HERO={RACES, DEFAULTS, SLIDERS, PRESETS, params, build, animate, M, shade, textTex, taperTube, raceLabel, racePlural, raceDrift, designFromText, plantFeet:function(model, heightAt){ const R=window.RIG; return R&&R.plantFeet?R.plantFeet(model, heightAt):(model&&heightAt? (model.position.y=heightAt(model.position.x, model.position.z)):0); }};
 })();

@@ -120,7 +120,9 @@ function vertexColor(x,z,h){
   const nz=(Math.sin(x*0.37)*Math.cos(z*0.29)+Math.sin(x*0.11+z*0.07))*0.03;
   r+=nz; g+=nz; b+=nz*0.5;
   if(F.guild&&Math.hypot(x,z)<120){ const t=1-smooth(60,120,Math.hypot(x,z)); r=r*(1-t)+0.33*t; g=g*(1-t)+0.5*t; b=b*(1-t)+0.24*t; }
-  if(typeof window!=='undefined'&&window.LOOK){ const sh=LOOK.shade(r, g, b, LOOK.slope(baseHeightAt, x, z)); r=sh[0]; g=sh[1]; b=sh[2]; }
+  if(typeof window!=='undefined'&&window.LOOK){ const sh=LOOK.shade(r, g, b, LOOK.slope(baseHeightAt, x, z), null, h); r=sh[0]; g=sh[1]; b=sh[2]; }
+  const grain=(Math.sin(x*0.19+z*0.13)+Math.cos(x*0.07-z*0.11))*0.025;
+  r+=grain; g+=grain*0.8; b+=grain*0.4;
   const col=[r,g,b];
   const d=TFD?TFD(x,z):0;
   if(d){
@@ -317,14 +319,22 @@ function signSprite(lines, col){ const c=document.createElement('canvas'); c.wid
 function mk(g,m,x,y,z,parent){ if(MTon) MT.fit(g,m); const o=new T.Mesh(g,m); o.position.set(x,y,z); o.castShadow=!opt.mobile; o.receiveShadow=!opt.mobile; (parent||siteRoot).add(o); return o; }
 function nearestRoad(x,z){ let best=null; for(const s of F.roads){ const x1=s[0],z1=s[1],x2=s[2],z2=s[3]; const vx=x2-x1, vz=z2-z1, L2=vx*vx+vz*vz||1; let t=((x-x1)*vx+(z-z1)*vz)/L2; t=Math.max(0,Math.min(1,t));
     const px=x1+vx*t, pz=z1+vz*t, d=Math.hypot(x-px,z-pz), L=Math.sqrt(L2)||1; if(!best||d<best.d) best={d,px,pz,tx:vx/L,tz:vz/L}; } return best; }
-function frameHouse(plot, biome, thatch){ const h=heightAt(plot.x,plot.z); const g=new T.Group(); g.position.set(plot.x,h,plot.z); g.rotation.y=plot.yaw||0; siteRoot.add(g);
+function housePad(plot){
+  const hw=(plot.w||4)/2+1.4, hd=(plot.d||3.4)/2+1.4;
+  const r0=Math.max(hw,hd), r1=r0+2.2;
+  const h=baseHeightAt(plot.x, plot.z);
+  F.flats.push({x:plot.x, z:plot.z, r0, r1, h, pad:true});
+  return h;
+}
+function frameHouse(plot, biome, thatch){ const h=housePad(plot); const g=new T.Group(); g.position.set(plot.x,h,plot.z); g.rotation.y=plot.yaw||0; siteRoot.add(g);
   const rnd=P.rngFor(P.seed,'hue',F.id,Math.round(plot.x),Math.round(plot.z));
   const WL=MTon?MT.list('buildings.walls',['#cdb48a']):['#cdb48a','#b9a07a','#d8cfbf','#a78462','#e2d6b8'];
   const RL=thatch?['#c2a15a','#a8843a','#d8c27a']: (MTon?MT.list('buildings.roofs',['#8a3b26']):['#8a3b26','#5a4a3a','#3d5a6b','#6b3a5a','#7a6a2a']);
   const wall=WL[Math.floor(rnd()*WL.length)], roofC=RL[Math.floor(rnd()*RL.length)];
   const pitch=window.GROUNDED?GROUNDED.pitchFor(biome,rnd()).rad:34*Math.PI/180;
   const spec=GROUNDED.cottageFrame({w:plot.w, d:plot.d, wallH:plot.wallH||2.5, pitch, overhang:0.4, doorW:plot.role==='work'?1.15:0.95});
-  GROUNDED.attachFrame(T, g, spec, {stone:TX('stone_block','#8d8a80',1.2), timber:TX('wood_planks','#5a3d28',1.2), wall:TX('plaster',wall,2.5), roof:TX(thatch?'cornfield':'roof_shingle',roofC,1.5), door:TX('wood_planks','#4a3020',1), window:M('#ffd27a',{e:'#ffb020',ei:0.55})}, {fit:MTon&&MT.fit, shadow:!opt.mobile});
+  GROUNDED.attachFrame(T, g, spec, {stone:TX('stone_block','#8d8a80',1.2), timber:TX('wood_planks','#5a3d28',1.2), wall:TX('plaster',wall,2.5), roof:TX(thatch?'cornfield':'roof_shingle',roofC,3.2), door:TX('wood_planks','#4a3020',1), window:M('#ffd27a',{e:'#ffb020',ei:0.55})}, {fit:MTon&&MT.fit, shadow:!opt.mobile});
+  g.userData.pad={x:plot.x,z:plot.z,h};
   F.colliders.circles.push({x:plot.x,z:plot.z,r:0.4});
   if(!F.colliders.boxes) F.colliders.boxes=[];
   F.colliders.boxes.push({x:plot.x, z:plot.z, hw:plot.w/2, hd:plot.d/2, yaw:plot.yaw||0, name:'house'});
@@ -352,7 +362,7 @@ function layRoadWorks(id, A){
   F.bridges=[]; F.curve=[];
   const placed=[];
   F.roads.slice(0,3).forEach((seg,i)=>{
-    const built=ROADS.build([seg], heightAt, {seaY:F.seaY, step:32, sway:26, cap:12, gap:6, tech:F.stage>=4?2:0, roadSeed:roadSeed+'|'+id+'|'+i, bridgeSeed:bridgeSeed+'|'+id+'|'+i, id:()=>'road-'+id+'-'+i});
+    const built=ROADS.build([seg], heightAt, {seaY:F.seaY, step:14, sway:26, cap:36, gap:6, tech:F.stage>=4?2:0, roadSeed:roadSeed+'|'+id+'|'+i, bridgeSeed:bridgeSeed+'|'+id+'|'+i, id:()=>'road-'+id+'-'+i});
     built.meshes.forEach(spec=>{
       if(spec.kind==='ribbon'){
         const rib=roadRibbon(spec); if(rib){ rib.userData.road=spec.id; siteRoot.add(rib); placed.push(spec); }
@@ -380,7 +390,25 @@ function layRoadWorks(id, A){
     if(hive){ mk(new T.BoxGeometry(0.8,0.6,0.8), M('#e2b84a'), hive.x, heightAt(hive.x,hive.z)+1.2, hive.z); F.targets.push({x:hive.x, z:hive.z, r:2.4, label:'🐝 '+hive.name, kind:'hive', rid:'royal_honey'}); }
   }
 }
+function insideBuild(x,z){
+  return (F.colliders.boxes||[]).some(b=>{
+    if(b.name!=='house'&&b.name!=='keep') return false;
+    const dx=x-b.x, dz=z-b.z, c=Math.cos(-(b.yaw||0)), s=Math.sin(-(b.yaw||0));
+    const lx=dx*c-dz*s, lz=dx*s+dz*c;
+    return Math.abs(lx)<(b.hw||2)+1.1 && Math.abs(lz)<(b.hd||2)+1.1;
+  });
+}
+function clipRibbon(spec){
+  if(!spec||!spec.points||!spec.points.length) return spec;
+  const keep=spec.points.filter(p=>!insideBuild(p.x,p.z));
+  if(keep.length<2) return spec;
+  spec.points=keep;
+  const rib=ROADS.ribbon(keep, {});
+  spec.pos=rib.pos; spec.nor=rib.nor; spec.col=rib.col; spec.idx=rib.idx;
+  return spec;
+}
 function roadRibbon(spec){
+  spec=clipRibbon(spec);
   if(!spec||!spec.pos||spec.pos.length<9) return null;
   const g=new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(spec.pos,3));
@@ -473,18 +501,21 @@ function buildSite(){
     const who=prof.race+(prof.minorities&&prof.minorities.length?' · also '+prof.minorities[0]:'');
     const nm=P.regionName(id).replace(/^The |^High |^Low |^Old /,'').split(' ')[0];
     if(st<4) F.targets.push({x:plan.civic.x,z:plan.civic.z+2.5,r:4,label:'🏘 '+nm+' · '+who,kind:'village'});
+    else F.targets.push({x:plan.civic.x,z:plan.civic.z+2.5,r:4,label:'⚑ '+(F.cityLabel|| (P.cityState(id,opt.guildId())||{}).name || nm)+' · '+who,kind:'city',city:id});
     plan.farms.forEach(f=>F.targets.push({x:f.x,z:f.z,r:3.2,label:'🌾 '+f.crop+' · water probe '+f.waterM+' m · haul '+f.haul+' m',kind:'farm'}));
   }
   const lanes=F.roads.slice(mains.length);
   if(lanes.length&&window.ROADS){ const built=ROADS.build(lanes, heightAt, {step:18, cap:14, sway:8, gap:100, seaY:F.seaY, roadSeed:roadSeed+'|lane|'+id, bridgeSeed:bridgeSeed+'|lane|'+id, id:(s,i)=>'lane-'+id+'-'+i});
     built.meshes.forEach(spec=>{ if(spec.kind==='ribbon'){ const rib=roadRibbon(spec); if(rib) siteRoot.add(rib); } }); }
   // city-state
-  if(st>=4){ const cs=P.cityState(id,opt.guildId()); const stone=TX('stone_castle','#9a958a',3), dark=TX('stone_castle','#6e6a62',3); const h0=heightAt(A.x,A.z); const RW=72, segs=28;
+  if(st>=4){ const cs=P.cityState(id,opt.guildId()); const stone=TX('stone_castle','#9a958a',3), dark=TX('stone_castle','#6e6a62',3); F.flats.push({x:A.x,z:A.z-10,r0:12,r1:18,h:baseHeightAt(A.x,A.z-10),pad:true}); const h0=heightAt(A.x,A.z-10); const RW=72, segs=28;
+    F.cityLabel=cs.name;
     const gates=F.roads.map(r=>Math.atan2(r[3]-r[1],r[2]-r[0]));
     for(let i=0;i<segs;i++){ const a0=i/segs*Math.PI*2, a1=(i+1)/segs*Math.PI*2, am=(a0+a1)/2; if(gates.some(g=>Math.abs(Math.atan2(Math.sin(am-g),Math.cos(am-g)))<0.12)) continue;
       const x0=A.x+Math.cos(a0)*RW, z0=A.z+Math.sin(a0)*RW, x1=A.x+Math.cos(a1)*RW, z1=A.z+Math.sin(a1)*RW; const L=Math.hypot(x1-x0,z1-z0); const mx=(x0+x1)/2, mz=(z0+z1)/2;
-      const w=mk(new T.BoxGeometry(L+0.6,6,1.6),stone,mx,heightAt(mx,mz)+2.6,mz); w.rotation.y=-Math.atan2(z1-z0,x1-x0); F.colliders.segs.push([x0,z0,x1,z1]);
-      if(i%4===0){ mk(new T.CylinderGeometry(2.2,2.5,9,8),dark,x0,heightAt(x0,z0)+4,z0); mk(new T.ConeGeometry(2.8,3,8),M(cs.banner[0]),x0,heightAt(x0,z0)+10,z0); } }
+      const w=mk(new T.BoxGeometry(L+0.6,6,1.6),stone,mx,heightAt(mx,mz)+3.0,mz); w.rotation.y=-Math.atan2(z1-z0,x1-x0); w.name='city-wall'; w.userData.wall=true; F.colliders.segs.push([x0,z0,x1,z1]);
+      if(i%4===0){ mk(new T.CylinderGeometry(2.2,2.5,9,12),dark,x0,heightAt(x0,z0)+4.5,z0); mk(new T.ConeGeometry(2.8,3,12),M(cs.banner[0]),x0,heightAt(x0,z0)+10.5,z0); } }
+    F.walls=true;
     // keep
     const kp=new T.Group(); kp.position.set(A.x,h0,A.z-10); siteRoot.add(kp); kp.userData.card={cell:cs.gov==='clan'?7:5, w:20, h:21, big:true}; F.keep=kp;
     mk(new T.BoxGeometry(14,12,12),stone,0,6,0,kp); [[-7,-6],[7,-6],[-7,6],[7,6]].forEach(([x,z])=>{ mk(new T.CylinderGeometry(2,2.2,16,8),dark,x,8,z,kp); mk(new T.ConeGeometry(2.7,4,8),M(cs.banner[0]),x,18,z,kp); });
@@ -493,17 +524,51 @@ function buildSite(){
     const pole=mk(new T.CylinderGeometry(0.15,0.15,8,5),M('#3a3a3a'),0,16,0,kp); const flag=mk(new T.PlaneGeometry(4.5,3),bm,2.3,18.5,0,kp); F.flag=flag;
     const sg=signSprite([(cs.guild?'⚒ ':'⚑ ')+cs.name, cs.govName+' · '+cs.ruler], cs.banner[0]); sg.position.set(0,25,0); kp.add(sg);
     if(!F.colliders.boxes) F.colliders.boxes=[];
-    F.colliders.boxes.push({x:A.x, z:A.z-10, hw:7.2, hd:6.2, yaw:0, name:'keep'}); F.targets.push({x:A.x,z:A.z-2,r:5,label:'⚑ '+cs.name+' — '+cs.ruler,kind:'city',city:id});
+    F.colliders.boxes.push({x:A.x, z:A.z-10, hw:7.2, hd:6.2, yaw:0, name:'keep'}); F.targets.push({x:A.x,z:A.z-2,r:5,label:'⚑ '+cs.name+' — '+cs.ruler,kind:'city',city:id, cityName:cs.name});
     F.city=cs; }
   function house(x,z,rndFn){ const r=rndFn||rnd; return frameHouse({x,z,yaw:r()*6.28,w:4+r()*1.5,d:3.4+r(),wallH:2.5,role:'house'}, inf.biome, true); }
   if(opt.siteHook) opt.siteHook(F,{root:siteRoot,mk,M,TX,heightAt,signSprite,bannerTex,house,rnd});
 }
 
 /* ---------- frames ---------- */
+function shorePoint(){
+  if(F.seaY==null) return {x:22, z:8, yaw:0};
+  let best=null;
+  for(let r=8;r<=80;r+=2){
+    for(let k=0;k<24;k++){
+      const a=k/24*Math.PI*2, x=Math.cos(a)*r, z=Math.sin(a)*r;
+      const h=heightAt(x,z);
+      if(h<F.seaY+0.35||h>F.seaY+2.4) continue;
+      const hx=heightAt(x+1.2,z)-heightAt(x-1.2,z), hz=heightAt(x,z+1.2)-heightAt(x,z-1.2);
+      const yaw=Math.atan2(-hx, -hz);
+      if(!best||Math.abs(h-(F.seaY+1.05))<Math.abs(best.h-(F.seaY+1.05))) best={x,z,h,yaw};
+    }
+    if(best) break;
+  }
+  return best||{x:22,z:8,yaw:0,h:F.seaY+1};
+}
+function layDocks(){
+  const s=shorePoint();
+  const y=F.seaY+0.18;
+  const dock=new T.Group(); dock.position.set(s.x, y, s.z); dock.rotation.y=s.yaw||0; dock.name='dock'; siteRoot.add(dock);
+  mk(new T.BoxGeometry(3.2,0.16,8.4), TX('wood_planks','#6a4a2a',1.4), 0, 0.08, 3.2, dock);
+  [[-1.4],[1.4]].forEach(([x])=>{
+    mk(new T.CylinderGeometry(0.08,0.1,1.1,6), TX('bark','#5a3a22',1), x, -0.3, 1.2, dock);
+    mk(new T.CylinderGeometry(0.08,0.1,1.1,6), TX('bark','#5a3a22',1), x, -0.3, 5.4, dock);
+  });
+  const rope=mk(new T.CylinderGeometry(0.025,0.025,3.0,5), M('#c8b48a'), 0, 0.55, 3.2, dock); rope.rotation.z=Math.PI/2;
+  mk(new T.BoxGeometry(0.08,0.7,0.08), TX('wood_planks','#5a3a22',1), -1.5, 0.45, 0.4, dock);
+  mk(new T.BoxGeometry(0.08,0.7,0.08), TX('wood_planks','#5a3a22',1), 1.5, 0.45, 0.4, dock);
+  const yard=new T.Group(); yard.position.set(s.x+Math.cos(s.yaw||0)*7, y, s.z+Math.sin(s.yaw||0)*7); yard.rotation.y=s.yaw||0; yard.name='shipyard'; siteRoot.add(yard);
+  mk(new T.BoxGeometry(4.2,0.16,5.2), TX('wood_planks','#5c4632',1.4), 0, 0.08, 1.6, yard);
+  F.dock={x:s.x, z:s.z, y, yaw:s.yaw||0};
+  F.targets.push({x:s.x,z:s.z,r:4,label:'⚓ Dock',kind:'dock'});
+  F.targets.push({x:yard.position.x,z:yard.position.z,r:4,label:'🚢 Shipyard',kind:'yard'});
+}
 function setFrame(id, guild){
   F.siteError=null;
   clearChunks(); tlCache.clear(); while(siteRoot.children.length){ const o=siteRoot.children.pop(); o.traverse(q=>{ if(q.geometry) q.geometry.dispose(); }); }
-  F.id=id; F.guild=!!guild; F.info=P.regionInfo(id); F.stage=stageOf(id); F.roads=[]; F.curve=[]; F.bridges=[]; F.gradeLines=[]; F.flats=[]; F.targets=[]; F.colliders={segs:[],circles:[],boxes:[]}; F.city=null; F.barrow=null; F.flag=null; F.waystone=null; F.keep=null; F.clan=null; F.settlement=null;
+  F.id=id; F.guild=!!guild; F.info=P.regionInfo(id); F.stage=stageOf(id); F.roads=[]; F.curve=[]; F.bridges=[]; F.gradeLines=[]; F.flats=[]; F.targets=[]; F.colliders={segs:[],circles:[],boxes:[]}; F.city=null; F.cityLabel=null; F.barrow=null; F.flag=null; F.waystone=null; F.keep=null; F.clan=null; F.settlement=null; F.walls=false; F.dock=null;
   const O=P.regionCenter(id); F.O=O; let E=P.cross([0,1,0],O); if(Math.hypot(...E)<1e-3) E=[1,0,0]; E=P.norm(E); F.E=E; F.Nn=P.cross(O,E);
   F.e0=F.stage>0?P.elevation(O[0],O[1],O[2]):0; F.d0=0; F.d0=F.stage>0?(rawH(0,0).h):0;
   const inf=F.info; const coastal=!guild&&F.stage>0&&(inf.biome==='beach'||/coast/i.test(inf.name||''));
@@ -517,7 +582,7 @@ function setFrame(id, guild){
   if(water){ root.remove(water); water=null; }
   if(F.seaY!=null){ water=new T.Mesh(new T.PlaneGeometry(1600,1600),new T.MeshLambertMaterial({color:'#2a6db5',transparent:true,opacity:0.82})); water.rotation.x=-Math.PI/2; water.position.y=F.seaY; water.userData.sw=true; root.add(water); }
   try{ buildSite(); }catch(err){ F.siteError=String(err&&err.message||err); }
-  if(F.seaY!=null&&!F.guild){ F.targets.push({x:22,z:8,r:4,label:'⚓ Dock',kind:'dock'}); F.targets.push({x:28,z:12,r:4,label:'🚢 Shipyard',kind:'yard'});
+  if(F.seaY!=null&&!F.guild){ layDocks();
     if(window.CURVES){ F.shore=CURVES.shore(0,0,46,5,6,30); for(let i=1;i<F.shore.length;i++){ const a=F.shore[i-1], p=F.shore[i]; const mx=(a.x+p.x)/2, mz=(a.z+p.z)/2, sl=Math.hypot(p.x-a.x,p.z-a.z)||0.2; const sand=mk(new T.BoxGeometry(sl,0.16,1.6), TX('sand','#e6d7a4',2), mx, F.seaY+0.06, mz); sand.rotation.y=-Math.atan2(p.z-a.z,p.x-a.x); } } }
   lastPC=null; }
 function landing(){ const L=F.L; return {x:L.x, z:L.z}; }

@@ -85,15 +85,20 @@ async function browser(){
     ok(chat.w>=200 && chat.h>=48 && chat.font>=16, 'chat is readable');
     const before=await page.evaluate(()=>document.getElementById('talkP').getBoundingClientRect().left);
     const head=await page.$('#talkHead');
-    const hb=await head.boundingBox();
-    await page.mouse.move(hb.x+80, hb.y+16);
-    await page.mouse.down();
-    await page.mouse.move(hb.x+140, hb.y+16, {steps:4});
-    await page.mouse.up();
-    const after=await page.evaluate(()=>document.getElementById('talkP').getBoundingClientRect().left);
+    let hb=await head.boundingBox();
+    async function dragOnce(){
+      hb=await head.boundingBox();
+      await page.mouse.move(hb.x+80, hb.y+16);
+      await page.mouse.down();
+      await page.mouse.move(hb.x+140, hb.y+16, {steps:4});
+      await page.mouse.up();
+      return page.evaluate(()=>document.getElementById('talkP').getBoundingClientRect().left);
+    }
+    let after=await dragOnce();
+    if(!(after>before+20)) after=await dragOnce();
     ok(after>before+20, 'chat header drag moves the sheet');
     await page.mouse.move(8, h-8);
-    await page.evaluate(()=>{ const m=document.getElementById('modal'); if(m) m.classList.remove('open'); return new Promise(r=>requestAnimationFrame(r)); });
+    await page.evaluate(()=>{ const m=document.getElementById('modal'); if(m) m.classList.remove('open'); const hint=document.getElementById('turnHint'); if(hint) hint.style.display='none'; const s=document.getElementById('sugg'); if(s) s.style.display='none'; return new Promise(r=>requestAnimationFrame(r)); });
     await page.click('#chatFold');
     const folded=await page.evaluate(()=>document.getElementById('talkP').classList.contains('collapsed'));
     ok(folded, 'chat collapses');

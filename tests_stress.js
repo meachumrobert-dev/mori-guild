@@ -37,7 +37,7 @@ ok(tab.TABLET.validatePatch(pack).ok, 'the tinker pack is data the tablet accept
 ok(!tab.TABLET.validatePatch({fingers:[{kind:'template', id:'x', text:'eval(1)'}]}).ok, 'a code-looking persona string is still refused');
 const slots={ruler:'The Guild Charter (Seedkeeper Mori)', name:'Guildhold', motto:'We were made to make the world.', gov:'Guild Charter', race:'mixed guild folk', region:'The Thalulfall Reach', arts:''};
 const sand=tab.TABLET.runCases(pack, [
-  {text:'hi', intent:'tinkerhi', includes:['tinker','gnome'], slots:{}},
+  {text:'hi', intent:'tinkerhi', includes:['tinker','gahlyn'], slots:{}},
   {text:'who rules here', intent:'ruler', includes:[slots.ruler, slots.name], slots}
 ]);
 ok(sand.pass, 'the worker checks the persona pack: '+(sand.fails||[]).join('; '));
@@ -54,8 +54,8 @@ for(let i=0;i<24;i++){
   const a=M.reply(q, ctx)||'';
   const agi=/\bagi\b|artificial intelligence|i am an ai/.test(a);
   ok(!agi, 'turn '+i+' does not claim a mind');
-  if(q==='hi') ok(/tinker/.test(a)&&/gnome/.test(a)&&a.length<180, 'tinker hi stays short');
-  if(q==='who are you') ok(/tinker/.test(a)&&/gnome/.test(a)&&/not a real mind/.test(a), 'tinker introduction is flavor');
+  if(q==='hi') ok(/tinker/.test(a)&&/gahlyn/.test(a)&&a.length<180, 'tinker hi stays short');
+  if(q==='who are you') ok(/tinker/.test(a)&&/gahlyn/.test(a)&&/not a real mind/.test(a), 'tinker introduction is flavor');
   if(q.indexOf('rules')>=0) ok(a.indexOf('Seedkeeper Mori')>=0||a.indexOf(slots.ruler)>=0, 'rules stay on the city card');
   if(q.indexOf('rule')>=0&&q.indexOf('rules')<0) ok(/behave/.test(a), 'the behave rule still answers');
   if(a) onTopic++;
