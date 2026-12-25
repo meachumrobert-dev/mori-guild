@@ -62,8 +62,8 @@ function samples(seg, opt){
   opt=opt||{};
   const x1=seg[0], z1=seg[1], x2=seg[2], z2=seg[3];
   const len=Math.hypot(x2-x1, z2-z1)||1;
-  const step=opt.step||24;
-  const n=Math.max(2, Math.min(opt.cap||28, Math.round(len/step)));
+  const step=opt.step||12;
+  const n=Math.max(2, Math.min(opt.cap||48, Math.round(len/step)));
   const controls=meander(x1,z1,x2,z2,opt);
   const heightAt=opt.heightAt||function(){ return 0; };
   const out=[];
@@ -141,7 +141,7 @@ function ribbon(points, opt){
     let tx=q.x-r.x, tz=q.z-r.z, len=Math.hypot(tx,tz)||1; tx/=len; tz/=len;
     const y=p.y+lift;
     across.forEach(([s,c])=>{
-      pos.push(p.x+(-tz)*half*s, y, p.z+tx*half*s);
+      pos.push(p.x+(-tz)*half*s, y, p.z+(tx)*half*s);
       nor.push(0,1,0);
       col.push(c[0],c[1],c[2]);
     });

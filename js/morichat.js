@@ -45,7 +45,7 @@ const I=[
  {id:'craft', rx:/\b(how (do i|to) craft|crafting|enchant|item bench|caster level|brew(ing)?|forg(e|ing)|recipe)\b/, f:c=>'crafting: the item bench makes magic items (srd prices). at caster level '+c.level+' you can make '+(c.level>=5?'wondrous items, scrolls, potions, arms and armor':c.level>=3?'wondrous items (cloak, boots, hat, amulet), scrolls and potions':'scrolls')+'. i brew potions ("brew healing") and grizzik forges ("forge a shield"). reagents can be required or optional — marigold doubles a healing brew!'},
  {id:'combat', rx:/\b(how (do i|to) (fight|attack|win)|combat|fight|attack|weapon|armor class|\bac\b|potion|heal|hp|die|death|rest)\b/, f:c=>'combat: space attacks (d20 + your bonus vs armor class), q drinks a potion, the guild hall heals you fully, and the undercroft campfire heals once per dive. '+c.combatTip},
  {id:'mori', rx:/\b(do you like|your favou?rite|what do you love)\b/, f:()=>'i love flowers and beats and building. and you! my favorite flower is the gloomrose. it is dark and pretty.'},
- {id:'joke', rx:/\b(joke|funny|make me laugh)\b/, f:c=>['why did the goblin bring a ladder to the tavern? the drinks were on the house!','what do you call a skeleton who won\'t work? lazy bones!','i tried to build a house of cards. grizzik ate the cards.'][c.n%3]},
+ {id:'joke', rx:/\b(joke|funny|make me laugh)\b/, f:c=>['why did the gahlyn bring a ladder to the tavern? the drinks were on the house!','what do you call a skeleton who won\'t work? lazy bones!','i tried to build a house of cards. grizzik ate the cards.'][c.n%3]},
  {id:'npcs', rx:/\b(who lives here|who is (here|around)|people|npcs?|who should i talk to|townsfolk)\b/, f:c=>'people near here: '+c.people+'. walk up and press E or 💬 talk. i\'ll voice them for you.'}
 ];
 const extra=[]; const templates={};
@@ -81,7 +81,7 @@ function fallback(c){ const tries=['"build a house"','"plant a flower meadow"','
 function alts(raw,c){ const t=String(raw||'').toLowerCase().trim(); const r=PERSONA.rules[0];
   if(/rule|behave/.test(t)) return [r.text+' '+r.why, 'my #1 rule is behave. be kind, honest, do no harm, help people find each other.', 'behave — that is what the goddess of earth asked of my dad, so he asks of me.'];
   if(/^(hi|hello|hey)\b/.test(t)) return ['hi! want to build something?','hello! the guild is open.','hey! ask me "what can you do".'];
-  if(/joke/.test(t)) return ['why did the goblin bring a ladder to the tavern? the drinks were on the house!','what do you call a skeleton who won\'t work? lazy bones!','i tried to build a house of cards. grizzik ate the cards.'];
+  if(/joke/.test(t)) return ['why did the gahlyn bring a ladder to the tavern? the drinks were on the house!','what do you call a skeleton who won\'t work? lazy bones!','i tried to build a house of cards. grizzik ate the cards.'];
   return [fallback(c||{n:0}), fallback(c||{n:1}), fallback(c||{n:2})]; }
 window.MORICHAT={ PERSONA, INTENTS:I.map(i=>i.id).concat(['ruler','cities']), reply, fallback, alts, addFinger, restore };
 window.MORI_PERSONA=PERSONA;

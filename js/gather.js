@@ -151,7 +151,7 @@ function critMesh(m){ const k=m.shape; if(!critGeo[k]){ const c=m.color, d='#2a2
 
 /* ---------- placement ---------- */
 function okSpot(x,z){ const SW=window.SEEDWORLD||X.SW, F=SW.F; if(SW.isVoidAt&&SW.isVoidAt(x,z)) return false; const h=SW.heightAt(x,z); if(F.seaY!=null&&h<F.seaY+0.6) return false;
-  if(F.guild&&Math.abs(x)<X.fence+14&&Math.abs(z)<X.fence+14) return false; if(F.flats.some(f=>Math.hypot(x-f.x,z-f.z)<f.r0*0.95)) return false; if(F.roads.length&&SW.roadDist(x,z)<4.5) return false;
+  if(F.guild&&Math.abs(x)<X.fence+14&&Math.abs(z)<X.fence+14) return false; if(F.flats.some(f=>Math.hypot(x-f.x,z-f.z)<f.r0*0.95)) return false; if(F.roads.length&&SW.roadDist(x,z)<6.2) return false;
   if(F.colliders.circles.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+1.6)) return false; if(window.CLAN&&CLAN.blocks&&CLAN.blocks(x,z)) return false; return true; }
 function genCell(ci,cj){ const SW=X.SW, F=SW.F, rnd=P().rngFor(P().seed,'gath',F.id,ci,cj), out=[]; if(F.stage<1) return out;
   for(let k=0;k<2;k++){ let x=(ci+0.12+rnd()*0.76)*CELL, z=(cj+0.12+rnd()*0.76)*CELL; const roll=rnd(), roll2=rnd(), rot=rnd()*6.283, s=0.8+rnd()*0.45; const b=F.guild&&Math.hypot(x,z)<200?'guild':SW.biomeAt(x,z);
@@ -182,7 +182,13 @@ function genCell(ci,cj){ const SW=X.SW, F=SW.F, rnd=P().rngFor(P().seed,'gath',F
     if(okSpot(hx,hz)&&R.royal_honey) out.push({key:'hive|'+P().seed+'|'+F.id+'|'+ci+','+cj, x:hx, z:hz, y:SW.heightAt(hx,hz), type:'herb', rid:'royal_honey', tier:3, req:REQ[3], rot:0, s:1, sp:-1});
   }
   // critters (a few per region, by biome)
-  const cr=P().rngFor(P().seed,'crit',F.id,ci,cj); if(cr()<(X.mobile?0.045:0.06)){ const x=(ci+0.5)*CELL+(cr()-0.5)*10, z=(cj+0.5)*CELL+(cr()-0.5)*10; const b=SW.biomeAt(x,z); const kind=CRIT[b];
+  const cr=P().rngFor(P().seed,'crit',F.id,ci,cj);
+  let chance=X.mobile?0.045:0.06, table=null;
+  if(window.THREAT&&THREAT.spawnTable){
+    const pack=THREAT.spawnTable([CRIT[SW.biomeAt((ci+0.5)*CELL,(cj+0.5)*CELL)]||'wolf'], {stage:F.stage, distKm:Math.hypot((ci+0.5)*CELL, (cj+0.5)*CELL)/10, walls:F.stage>=4, garrison:F.stage>=3, light:F.stage>=2, patrol:!!F.guild||F.stage>=4});
+    chance=Math.max(chance, pack.chance*0.35); table=pack.table;
+  }
+  if(cr()<chance){ const x=(ci+0.5)*CELL+(cr()-0.5)*10, z=(cj+0.5)*CELL+(cr()-0.5)*10; const b=SW.biomeAt(x,z); const kind=(table&&table.length)?table[Math.floor(cr()*table.length)]:CRIT[b];
     if(kind&&okSpot(x,z)&&!(F.guild&&Math.hypot(x,z)<90)) out.crit={key:'c|'+P().seed+'|'+F.id+'|'+ci+','+cj, kind, x, z}; }
   return out; }
 function cellDist(ci,cj,px,pz){ return Math.hypot((ci+0.5)*CELL-px,(cj+0.5)*CELL-pz); }
@@ -202,7 +208,9 @@ const ready=n=>{ if(!X||!n) return true; const d=G().dep[n.key]; return !(d>G().
 function rebuild(){ if(!grp) return; dirty=false; const cnt={rock:0,crys:0,log:0,bush:0}; const fl=[];
   for(const n of nodes){ const rd=ready(n); const y=n.y;
     if(n.type==='ore'||n.type==='stone'){ const k=cnt.rock++; if(k>=CAP) continue; const s=n.s*(rd?1:0.5); dm.position.set(n.x,y-0.1,n.z); dm.rotation.set(0,n.rot,0); dm.scale.set(s,s*(rd?1:0.6),s); dm.updateMatrix(); IM.rock.setMatrixAt(k,dm.matrix);
-      IM.rock.setColorAt(k,col.set(n.type==='stone'?R[n.rid].col:'#8b857c').multiplyScalar(rd?1:0.6));
+      const tint=window.LOOK&&LOOK.rockTint?LOOK.rockTint((n.x*13+n.z*7)|0, 0.7):null;
+      if(tint) col.setRGB(tint[0], tint[1], tint[2]); else col.set(n.type==='stone'?R[n.rid].col:'#8b857c');
+      IM.rock.setColorAt(k, col.multiplyScalar(rd?1:0.6));
       if(n.type==='ore'&&rd){ const q=cnt.crys++; if(q<CAP){ IM.crys.setMatrixAt(q,dm.matrix); IM.crys.setColorAt(q,col.set(R[n.rid].col)); } } }
     else if(n.type==='wood'){ const k=cnt.log++; if(k>=CAP) continue; const s=n.s*(rd?1:0.45); dm.position.set(n.x,y-0.05,n.z); dm.rotation.set(0,n.rot,0); dm.scale.set(s,rd?n.s:n.s*0.6,rd?n.s:n.s*0.6); dm.updateMatrix(); IM.log.setMatrixAt(k,dm.matrix); IM.log.setColorAt(k,col.set(R[n.rid].col).multiplyScalar(rd?1:0.55)); }
     else { const k=cnt.bush++; if(k>=CAP) continue; const s=n.s*(rd?1:0.6); dm.position.set(n.x,y-0.05,n.z); dm.rotation.set(0,n.rot,0); dm.scale.set(s,s,s); dm.updateMatrix(); IM.bush.setMatrixAt(k,dm.matrix); IM.bush.setColorAt(k,col.set(rd?'#ffffff':'#8a6a3a'));
