@@ -437,6 +437,9 @@ function buildSite(){
     const nm=P.regionName(id).replace(/^The /,'').split(' ')[0]+' Barrow'; const lv=Math.min(9,1+Math.round(P.angle(P.regionCenter(id),P.regionCenter(opt.guildId()))*4));
     if(!F.colliders.boxes) F.colliders.boxes=[];
     F.colliders.boxes.push({x:bx, z:bz-1.2, hw:5.5, hd:4.2, yaw:0, name:'barrow'}); F.targets.push({x:bx,z:bz+8,r:3.4,label:'🕳 Enter the '+nm+' (danger +'+lv+')',kind:'dungeon',name:nm,lvl:lv}); F.barrow={x:bx,z:bz+9}; }
+  if(st>=2&&!F.guild&&window.THREAT){ const over=THREAT.overtier(P.seed, id, {tier:Math.min(4, st)}); if(over){ const ox=A.x+70, oz=A.z-60; F.flats.push({x:ox,z:oz,r0:6,r1:14,h:rawH(ox,oz).h});
+    const g=new T.Group(); g.position.set(ox,heightAt(ox,oz),oz); siteRoot.add(g); mk(new T.SphereGeometry(5,10,6,0,Math.PI*2,0,Math.PI/2),M('#4a1830'),0,-0.6,0,g).scale.y=0.5;
+    F.targets.push({x:ox,z:oz+6,r:3.2,label:'🕳 Close the over-tier rift (danger +'+(over.level)+')',kind:'dungeon',name:over.name,lvl:over.level,over:true,prio:100}); F.overtier=over; } }
   // villages: plots, a haul path, and a field sited by a water probe — not a flow model
   const mains=F.roads.slice();
   if(st>=3&&window.GROUNDED){

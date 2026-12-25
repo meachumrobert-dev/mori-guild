@@ -24,8 +24,8 @@ const REAGENTS={
   alcohol_base:{name:'Alcohol Base', fam:'spirit', tier:1, gp:6, wt:0.5, stack:20, col:'#e8d8a8', quality:1, effects:['regenerate','restore_stamina','water_walking','damage_health']},
   chamomile:{name:'Chamomile', fam:'herb', tier:1, gp:0.15, wt:0.1, stack:50, col:'#f2e6a0', quality:1, ferment:true, effects:['restore_health','resist_poison','calm','cure_disease']},
   mint:{name:'Mint', fam:'herb', tier:0, gp:0.1, wt:0.1, stack:50, col:'#4fbf7a', quality:1, ferment:true, effects:['restore_health','restore_stamina','resist_poison','calm']},
-  dragon_scale:{name:'Dragon Scale', fam:'scale', tier:4, gp:200, wt:0.8, stack:10, col:'#2a6a32', spawn:false, quality:4, effects:['fortify_health','resist_poison','regenerate','damage_health']},
-  myth_scale:{name:'Myth Scale', fam:'scale', tier:4, gp:240, wt:0.5, stack:10, col:'#c9b4ff', spawn:false, quality:4, effects:['fortify_magicka','water_walking','regenerate','fortify_health']},
+  dragon_scale:{name:'Dragon Scale', fam:'scale', tier:4, gp:200, wt:0.8, stack:10, col:'#2a6a32', spawn:true, quality:4, effects:['fortify_health','resist_poison','regenerate','damage_health']},
+  myth_scale:{name:'Myth Scale', fam:'scale', tier:4, gp:240, wt:0.5, stack:10, col:'#c9b4ff', spawn:true, quality:4, effects:['fortify_magicka','water_walking','regenerate','fortify_health']},
   giant_hide:{name:'Giant Hide', fam:'hide', tier:3, gp:36, wt:2, stack:10, col:'#6a5a3a', quality:2, effects:['resist_poison','restore_health','calm','restore_stamina']},
   bone:{name:'Great Bone', fam:'bone', tier:2, gp:18, wt:1, stack:20, col:'#efe6d2', quality:2, effects:['restore_stamina','resist_poison','restore_health','calm']}
 };
@@ -135,7 +135,7 @@ function hive(seed, regionId, trees){
   return {x:t.x+3, z:(t.z||0)+2, rid:'royal_honey', name:'Royal Ironwood Bee Hive'};
 }
 function lizard(level){ return {name:'Giant Lizard', size:'adult', level:level|0, spawn:true, parts:{lizard_marrow:1, giant_hide:1, bone:2}}; }
-function dragon(){ return {name:'Dragon', size:'adult', spawn:false, parts:{dragon_scale:2, myth_scale:1}}; }
+function dragon(){ return {name:'Dragon', size:'adult', spawn:false, parts:{dragon_scale:2, myth_scale:1}, note:'True dragons stay rare. Fire elemental bosses and over-tier rifts can still shed a scale.'}; }
 function panel(save){
   migrate(save);
   const mix=era('mix', save.alchemy.mix|0), plant=era('gather', save.alchemy.gather|0);

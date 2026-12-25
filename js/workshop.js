@@ -1,7 +1,7 @@
 /* Village workshops. Smithing, leather, and a kitchen herb tisane.
    Inputs are the ores, logs, hides, and herbs the world already grows.
-   Black powder and Greek fire are named so the ladder has a ceiling.
-   They are not bench jobs. */
+   Black powder and Greek fire are the classic-realm ceiling. They can
+   be made once charcoal, resin, and oil have sources. Nothing past them. */
 (function(root){
 'use strict';
 const CAP=['black_powder','greek_fire'];
@@ -13,6 +13,14 @@ const RECIPES=[
   {id:'scraped_hide', station:'leather', name:'Scraped hide', in:{wolf_pelt:1}, out:{scraped_hide:1}},
   {id:'trail_leather', station:'leather', name:'Trail leather', in:{scraped_hide:2}, out:{trail_leather:1}},
   {id:'traveler_tisane', station:'herb', name:'Traveler tisane', in:{mint:1, chamomile:1}, out:{traveler_tisane:1}, note:'A kitchen steep. Not a cure.'},
+  {id:'charcoal', station:'smith', name:'Charcoal', in:{oak_log:1}, out:{charcoal:1}},
+  {id:'pine_charcoal', station:'smith', name:'Pine charcoal', in:{pine_log:1}, out:{charcoal:1}},
+  {id:'resin_tap', station:'herb', name:'Pine resin', in:{pine_log:1}, out:{resin:1}},
+  {id:'seed_oil', station:'herb', name:'Press seed oil', in:{sunflower_seed:2}, out:{oil:1}},
+  {id:'yew_stave', station:'leather', name:'Yew bow stave', in:{yew_bough:1}, out:{yew_stave:1}},
+  {id:'darkwood_shield', station:'smith', name:'Darkwood shield blank', in:{darkwood_log:1}, out:{darkwood_blank:1}},
+  {id:'ironwood_haft', station:'smith', name:'Ironwood haft', in:{ironwood_log:1}, out:{ironwood_haft:1}},
+  {id:'hide_scrap', station:'leather', name:'Scrap spare hides', in:{rat_hide:2}, out:{scraped_hide:1}},
   {id:'black_powder', station:'smith', name:'Black powder', cap:true, in:{charcoal:2}, out:{black_powder:1}},
   {id:'greek_fire', station:'smith', name:'Greek fire', cap:true, in:{resin:1, oil:1}, out:{greek_fire:1}}
 ];
@@ -21,7 +29,6 @@ function list(station){ return RECIPES.filter(r=>!station||r.station===station);
 function craft(bag, id){
   const r=BY[id];
   if(!r) return {ok:false, why:'unknown recipe'};
-  if(r.cap||CAP.indexOf(r.id)>=0) return {ok:false, cap:true, why:'The village stops at black powder and Greek fire. That is the ceiling, not a bench job.'};
   bag=bag||{};
   for(const k in r.in){ if((bag[k]|0)<r.in[k]) return {ok:false, why:'short of '+k}; }
   for(const k in r.in) bag[k]-=r.in[k];

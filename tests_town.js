@@ -85,7 +85,8 @@ ok(bar.ok&&maker.reag.copper_bar===1&&!maker.reag.copper_ore&&maker.inv.length==
 ok(/from your pack/.test(bar.note)&&/Copper bar/.test(bar.note), 'the note says what left and what arrived');
 const shy=VILLAGE.craft({reag:{}, inv:[]},'copper_bar');
 ok(!shy.ok&&/pack/.test(shy.why), 'a short pack is told what it is short of');
-ok(WORK.craft({charcoal:4},'black_powder').cap, 'the ceiling recipe still does not craft');
+ok(WORK.craft({charcoal:4},'black_powder').ok, 'black powder crafts at the classic-realm ceiling');
+ok(!WORK.RECIPES.some(r=>/nuke|missile|combustion engine/i.test(r.id+r.name)), 'nothing past black powder and Greek fire is a recipe');
 
 function Stub(){ this.set=function(){ return this; }; }
 const gctx={console, Math, THREE:{Object3D:Stub, Color:Stub}, TWOSPEED:{}, performance:{now:function(){ return 0; }}};

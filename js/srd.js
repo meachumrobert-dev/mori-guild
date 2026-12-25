@@ -112,11 +112,21 @@ function scaleToParty(mon, el, party){
     mon.max=mon.hp;
     mon.ac=(mon.ac||10)+extra;
     mon.atk=(mon.atk||0)+extra;
+    mon.dmgBonus=(mon.dmgBonus||0)+extra;
   }
   mon.el=el|0; mon.party=party|0;
   return mon;
 }
-window.SRD={dice, d20, dPct, rnd, MONSTERS, TEMPLATES, makeMonster, scaleMonster, scaleToParty, potion, rollTreasure, ROBERT, mix};
+function boostBoss(mon, trashMax){
+  if(!mon) return mon;
+  const need=Math.ceil((trashMax||1)*1.25);
+  if((mon.hp||0)<need){ mon.hp=need; mon.max=need; }
+  mon.ac=(mon.ac||10)+2;
+  mon.atk=(mon.atk||0)+2;
+  mon.boss=true;
+  return mon;
+}
+window.SRD={dice, d20, dPct, rnd, MONSTERS, TEMPLATES, makeMonster, scaleMonster, scaleToParty, boostBoss, potion, rollTreasure, ROBERT, mix};
 function scaleMonster(mon, depth){
   const extra=Math.max(0, (depth|0)-1);
   if(!mon||!extra) return mon;
