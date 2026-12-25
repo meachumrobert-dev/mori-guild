@@ -105,7 +105,9 @@ function injectBiomes(){
 function ensureBandage(S){
   if(!S.inv) S.inv=[];
   if(!S.inv.some(i=>i.kind==='bandage')){
-    S.inv.push(Object.assign({id:'band_starter'}, BANDAGE));
+    const starter=Object.assign({id:'band_starter'}, BANDAGE);
+    if(typeof X.addItem==='function') X.addItem(starter);
+    else S.inv.push(starter);
   }
   if(!S.hotbar) S.hotbar={bandage:true, potion:true, salve:true};
   return S;
@@ -151,8 +153,10 @@ function useHealItem(it){
     if(X.log) X.log('🩹 '+it.name+': '+r.heal+' HP + HoT. Heal ranks now '+healRanks(S)+'.');
     return {kind:'bandage', roll:r}; }
   if(f.heal){ const n=SRD.dice(f.heal); S.hp=Math.min(max,S.hp+n); if(X.showRoll) X.showRoll(n, it.name+': instant heal '+f.heal+' = '+n, 'crit'); if(X.log) X.log('💚 '+it.name+' (green / instant): +'+n+' HP'); return {kind:'green', n}; }
-  if(f.hot){ applyHot(f.hot, it.name); if(X.log) X.log((it.kind==='salve'?'Salve. ':'')+it.name+': healing over time ('+f.hot.pps+'/s for '+f.hot.dur+'s). No roll.'); return {kind:'hot'}; }
-  if(f.buff){ S.buffs[f.buff]=90; if(X.log) X.log(it.name+' applied.'); return {kind:'buff'}; }
+  if(f.hot){ applyHot(f.hot, it.name); if(X.log) X.log((it.kind==='salve'?'Salve. ':'')+it.name+': healing over time ('+f.hot.pps+'/s for '+f.hot.dur+'s). No roll.');
+    if(f.buff){ if(!S.buffs) S.buffs={}; S.buffs[f.buff]=90; if(X.log) X.log(it.name+' also settles a '+f.buff+' calm for a while.'); }
+    return {kind:'hot', buff:f.buff||null}; }
+  if(f.buff){ S.buffs[f.buff]=90; if(X.log) X.log(it.name+' applied ('+f.buff+').'); return {kind:'buff'}; }
   return {kind:'other'};
 }
 

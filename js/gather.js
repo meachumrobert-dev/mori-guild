@@ -29,8 +29,19 @@ const RDEF={
   deadfall:['Deadfall Branch','wood',0,0.01,2,20,{col:'#6b5236'}], oak_log:['Oak Log','wood',1,0.1,3,20,{col:'#7a5a34'}], yew_bough:['Yew Bough','wood',2,1,2,20,{col:'#9a4a2a'}], darkwood_log:['Darkwood Log','wood',3,10,1,20,{col:'#3a2a3a'}],
   rat_hide:['Dire Rat Hide','hide',0,0.2,0.5,20], rat_incisor:['Dire Rat Incisor','fang',0,0.1,0.1,50], wolf_pelt:['Wolf Pelt','hide',1,2,2,10], wolf_fang:['Wolf Fang','fang',1,0.5,0.1,50],
   lizard_hide:['Monitor Hide','hide',1,1.5,2,10], lizard_scales:['Monitor Scales','scales',1,1,0.5,50], beetle_chitin:['Fire Beetle Chitin','scales',0,0.3,1,20], fire_gland:['Fire Beetle Gland','ichor',1,1,0.2,20,{note:'glows for 1d6 days (SRD)'}],
+  ember_core:['Ember Core','ichor',1,1,0.2,20], cinder:['Cinder','stone',0,0.2,0.2,20],
   bone_shards:['Bone Shards','bone',0,0.05,0.5,50], grave_bone:['Grave Bone','bone',1,0.3,1,20], grave_dust:['Grave Dust','bone',2,3,0.1,50], ooze_ichor:['Gray Ooze Ichor','ichor',2,5,0.5,20,{note:'acidic'}],
-  fiend_ichor:['Fiendish Ichor','ichor',3,15,0.2,20], celestial_ichor:['Celestial Ichor','ichor',3,15,0.2,20], fiend_horn:['Half-Fiend Horn','fang',3,20,0.5,10]
+  fiend_ichor:['Fiendish Ichor','ichor',3,15,0.2,20], celestial_ichor:['Celestial Ichor','ichor',3,15,0.2,20], fiend_horn:['Half-Fiend Horn','fang',3,20,0.5,10],
+  resin:['Pine Resin','wood',1,0.4,0.2,20,{col:'#c8a050'}], oil:['Seed Oil','herb',1,0.3,0.3,20,{col:'#e8d070'}], charcoal:['Charcoal','wood',0,0.05,0.4,20,{col:'#2a2a2a'}],
+  troll_blood:["Troll's Blood",'ichor',3,40,0.4,10,{col:'#8a1a2a'}], royal_honey:['Royal Ironwood Bee Honey','herb',3,55,0.3,10,{col:'#e2b84a'}],
+  lizard_marrow:['Giant Lizard Bone Marrow','bone',3,48,0.6,10,{col:'#f0e2c4'}], alcohol_base:['Alcohol Base','herb',1,6,0.5,20,{col:'#e8d8a8'}],
+  dragon_scale:['Dragon Scale','scales',4,200,0.8,10,{col:'#2a6a32'}], myth_scale:['Myth Scale','scales',4,240,0.5,10,{col:'#c9b4ff'}],
+  giant_hide:['Giant Hide','hide',3,36,2,10,{col:'#6a5a3a'}], bone:['Great Bone','bone',2,18,1,20,{col:'#efe6d2'}],
+  boar_hide:['Boar Hide','hide',1,1.2,2,10], bear_hide:['Bear Hide','hide',1,2,2,10], owlbear_pelt:['Owlbear Pelt','hide',2,8,3,10],
+  goblin_ear:['Goblin Ear','fang',0,0.2,0.1,50], worg_fang:['Worg Fang','fang',1,1,0.2,20], stirge_proboscis:['Stirge Proboscis','fang',0,0.3,0.1,20],
+  spider_silk:['Spider Silk','hide',1,1,0.2,20], shadow_essence:['Shadow Essence','ichor',2,6,0.1,20], yew_stave:['Yew Bow Stave','wood',2,2,1,10],
+  darkwood_blank:['Darkwood Shield Blank','wood',3,12,2,10], ironwood_haft:['Ironwood Haft','wood',3,14,2,10], black_powder:['Black Powder','stone',2,8,0.2,10],
+  greek_fire:['Greek Fire','ichor',3,20,0.4,10]
 };
 const R={}; for(const id in RDEF){ const d=RDEF[id]; R[id]=Object.assign({id, name:d[0], fam:d[1], tier:d[2], gp:d[3], wt:d[4], stack:d[5]}, d[6]||{}); }
 if(window.LUMBER) LUMBER.reagents().forEach(r=>{ if(!R[r.id]) R[r.id]=r; });
@@ -54,10 +65,21 @@ const WOODS=window.LUMBER?LUMBER.woods():{forest:['deadfall','oak_log','yew_boug
 const TW=[1,0.55,0.2,0.06,0.02];
 const CRIT={forest:'wolf',taiga:'wolf',grass:'wolf',steppe:'wolf',tundra:'wolf',jungle:'monitor',swamp:'monitor',savanna:'monitor',desert:'firebeetle',mountain:'firebeetle',beach:'monitor'};
 /* monster parts by SRD creature type (+ specific creature, + template) */
-const PARTS={ direrat:[['rat_hide',1,2],['rat_incisor',0,1]], wolf:[['wolf_pelt',1,1],['wolf_fang',1,2]], monitor:[['lizard_scales',1,3],['lizard_hide',0,1]],
-  firebeetle:[['beetle_chitin',1,2],['fire_gland',0,1]], skeleton:[['bone_shards',2,4]], zombie:[['grave_bone',1,2],['bone_shards',0,2]], grayooze:[['ooze_ichor',1,2]],
-  _animal:[['rat_hide',1,1]], _undead:[['bone_shards',1,3]], _ooze:[['ooze_ichor',1,1]], _vermin:[['beetle_chitin',1,1]],
-  _humanoid:[['wolf_pelt',0,1]], _elemental:[['fire_gland',0,1]], _plant:[['deadfall',1,2]], _magical:[['wolf_pelt',0,1]], _giant:[['wolf_pelt',1,1]] };
+const PARTS={ direrat:[['rat_hide',1,2],['rat_incisor',0,1]], wolf:[['wolf_pelt',1,1],['wolf_fang',1,2]], monitor:[['lizard_scales',1,3],['lizard_hide',0,1],['lizard_marrow',0,1]],
+  firebeetle:[['beetle_chitin',1,2],['fire_gland',0,1]], skeleton:[['bone_shards',2,4],['bone',0,1]], zombie:[['grave_bone',1,2],['bone_shards',0,2]], grayooze:[['ooze_ichor',1,2]],
+  magmin:[['ember_core',1,1],['cinder',1,1]], fireelem:[['ember_core',1,2],['dragon_scale',0,1]], hellhound:[['cinder',1,2],['ember_core',1,1]],
+  salamander:[['ember_core',1,1],['cinder',1,1]], azer:[['cinder',1,2],['ember_core',1,1]],
+  ghoul:[['grave_bone',1,2],['bone_shards',1,2]], wight:[['grave_bone',1,2],['grave_dust',0,1]], shadow:[['shadow_essence',1,1],['grave_dust',1,1]],
+  mummy:[['grave_dust',1,2],['bone',1,1]], wraith:[['shadow_essence',1,2],['grave_dust',1,1]],
+  boar:[['boar_hide',1,2]], blackbear:[['bear_hide',1,1],['bone',0,1]], direwolf:[['wolf_pelt',1,2],['wolf_fang',1,2]],
+  owlbear:[['owlbear_pelt',1,1],['bone',1,1],['giant_hide',0,1]], stirge:[['stirge_proboscis',1,1]], spider:[['spider_silk',1,2],['beetle_chitin',0,1]],
+  shambler:[['deadfall',1,2],['willow_bark',0,1]], tendriculos:[['deadfall',2,3],['darkwood_log',0,1]],
+  goblin:[['goblin_ear',1,1],['rat_hide',0,1]], hobgoblin:[['goblin_ear',1,2],['wolf_fang',0,1]], bugbear:[['bear_hide',1,1],['bone',0,1]],
+  worg:[['worg_fang',1,2],['wolf_pelt',1,1]], hobcaptain:[['goblin_ear',1,2],['worg_fang',0,1]],
+  centipede:[['beetle_chitin',1,1]], gelcube:[['ooze_ichor',1,2]], ochrejelly:[['ooze_ichor',1,2]], blackpudding:[['ooze_ichor',2,3]],
+  troll:[['troll_blood',1,2],['giant_hide',1,1],['bone',1,1]],
+  _animal:[['boar_hide',1,1]], _undead:[['bone_shards',1,3],['grave_dust',0,1]], _ooze:[['ooze_ichor',1,1]], _vermin:[['beetle_chitin',1,1]],
+  _humanoid:[['goblin_ear',1,1]], _elemental:[['ember_core',1,1]], _plant:[['deadfall',1,2]], _magical:[['owlbear_pelt',1,1]], _giant:[['giant_hide',1,1],['troll_blood',0,1]] };
 const TPL_PART={fiendish:'fiend_ichor', celestial:'celestial_ichor', halffiend:'fiend_horn', skeleton:'bone_shards', zombie:'grave_bone', undead:'grave_dust'};
 
 let X=null; const CELL=26; const cells=new Map(); let nodes=[]; let crit=[]; const carc=[]; let lastPC=null, scanT=0, regionKey=null, dirty=true, warmT=0, depT=0;
@@ -155,6 +177,10 @@ function genCell(ci,cj){ const SW=X.SW, F=SW.F, rnd=P().rngFor(P().seed,'gath',F
     }
     const r=R[rid];
     out.push({key:window.GROUNDED?GROUNDED.gatherKey(P().seed,F.id,ci,cj,k):P().seed+'|'+F.id+'|'+ci+','+cj+'|'+k, x, z, y:SW.heightAt(x,z), type, rid, tier:r.tier, req:REQ[r.tier], rot, s, sp:r.sp?FLORA.code(r.sp):-1}); }
+  if((SW.biomeAt((ci+0.5)*CELL,(cj+0.5)*CELL)==='forest'||SW.biomeAt((ci+0.5)*CELL,(cj+0.5)*CELL)==='jungle')&&P().rngFor(P().seed,'hive',F.id,ci,cj)()<0.04){
+    const hx=(ci+0.5)*CELL, hz=(cj+0.4)*CELL;
+    if(okSpot(hx,hz)&&R.royal_honey) out.push({key:'hive|'+P().seed+'|'+F.id+'|'+ci+','+cj, x:hx, z:hz, y:SW.heightAt(hx,hz), type:'herb', rid:'royal_honey', tier:3, req:REQ[3], rot:0, s:1, sp:-1});
+  }
   // critters (a few per region, by biome)
   const cr=P().rngFor(P().seed,'crit',F.id,ci,cj); if(cr()<(X.mobile?0.045:0.06)){ const x=(ci+0.5)*CELL+(cr()-0.5)*10, z=(cj+0.5)*CELL+(cr()-0.5)*10; const b=SW.biomeAt(x,z); const kind=CRIT[b];
     if(kind&&okSpot(x,z)&&!(F.guild&&Math.hypot(x,z)<90)) out.crit={key:'c|'+P().seed+'|'+F.id+'|'+ci+','+cj, kind, x, z}; }
@@ -226,6 +252,7 @@ function updateCrit(dt){ const p=X.player.pos; for(const c of crit){ if(!c.alive
 /* ---------- carcasses + skinning ---------- */
 function addCarcass(mob,inDun){ const g=mob.g; g.visible=true; g.rotation.z=1.45; g.position.y=(inDun?0:X.SW.heightAt(mob.x,mob.z))+mob.m.size*0.35; const c={x:mob.x, z:mob.z, mob, g, t:0, life:(X.S().buffs&&X.S().buffs.repose>0?960:240), inDun:!!inDun, skinned:false};
   carc.push(c); if(mob.critter){ G().dep[mob.key]=G().t+300; } TS.warm('tool:knife',true); return c; }
+function skinLine(names){ const list=(names||[]).filter(Boolean); return list.length?' · 🔪 Skin the carcass (E): '+list.join(', '):''; }
 function partsFor(m){ const base=PARTS[m.kind]||PARTS['_'+m.type]||PARTS._animal; const out=base.map(([id,a,b])=>[id,a+Math.floor(Math.random()*(b-a+1))]);
   if(m.tmpl&&TPL_PART[m.tmpl]) out.push([TPL_PART[m.tmpl],1]); if(m.boss) out.forEach(o=>o[1]+=1); return out.filter(o=>o[1]>0); }
 function clearDungeon(){ for(let i=carc.length-1;i>=0;i--) if(carc[i].inDun) carc.splice(i,1); }
@@ -248,7 +275,10 @@ function finish(){ const a=act; endTool(); act=null; const g=G(); const sk=a.ski
   if(a.what==='node'){ const n=a.n, r=R[n.rid]; let q=1+Math.floor((lv0-1)/3)+(Math.random()<0.12+0.04*lv0?1:0)+(n.type==='herb'&&X.S().buffs&&X.S().buffs.weedwake>0?1:0);
     addReag(n.rid,q); gained.push([n.rid,q]); if(n.type==='herb'&&window.HERBAL) HERBAL.onGather(n.rid); if(n.type==='ore'&&Math.random()<0.3){ addReag('fieldstone',1); gained.push(['fieldstone',1]); }
     g.dep[n.key]=g.t+RESPAWN[n.tier]; g.skills[sk]+=8+n.tier*14; dirty=true; burst(n.x,n.y+0.5,n.z,r.col||'#6fbf3a');
-    if(n.tree){ if(window.SEEDWORLD&&SEEDWORLD.refreshTrees) SEEDWORLD.refreshTrees(); if(window.TERRAFORM&&TERRAFORM.refreshTrees) TERRAFORM.refreshTrees(); } }
+    if(n.tree){ if(window.SEEDWORLD&&SEEDWORLD.refreshTrees) SEEDWORLD.refreshTrees(); if(window.TERRAFORM&&TERRAFORM.refreshTrees) TERRAFORM.refreshTrees(); }
+    if(n.rid==='pine_log'||n.rid==='fir_log'||n.rid==='spruce_log'){ addReag('resin',1); gained.push(['resin',1]); }
+    if(n.rid==='sunflower_seed'){ addReag('oil',1); gained.push(['oil',1]); }
+  }
   else { const c=a.c, m=c.mob.m; c.skinned=true; c.life=Math.min(c.life,2.5); let ruined=[];
     partsFor(m).forEach(([id,q])=>{ const r=R[id]; if(lv0<REQ[r.tier]){ ruined.push(r.name); return; } q+=Math.floor((lv0-1)/4); addReag(id,q); gained.push([id,q]); });
     g.skills.skinning+=6+(m.xp||1)*5; if(ruined.length) X.log('🔪 You ruin the '+ruined.join(', ')+' — needs higher Skinning.'); stats.drops.push({mob:m.name, parts:gained.map(x=>x.join('×'))}); burst(c.x,(c.inDun?0:X.SW.heightAt(c.x,c.z))+0.4,c.z,'#8a1a1a'); }
@@ -371,10 +401,41 @@ function bagHTML(){ const s=X.S(); const ids=Object.keys(s.reag).filter(id=>s.re
 function fmtGp(g){ return g>=1?(Math.round(g*10)/10)+' gp':g>=0.1?Math.round(g*10)+' sp':Math.max(1,Math.round(g*100))+' cp'; }
 function sell(id){ const s=X.S(); const n=s.reag[id]||0; if(!n) return 0; const g=Math.round(R[id].gp*n); delete s.reag[id]; s.gold+=g; return g; }
 function mill(inputId){ if(!window.LUMBER) return {ok:false, why:'no lumber table'}; const g=G(); const skill=skillLv('woodcutting'); const tech=skill>=4?['saw']:[]; const plan=LUMBER.work(inputId, {skill, tech}); if(!plan.ok) return plan; if((X.S().reag[inputId]||0)<1) return {ok:false, why:'you have no '+inputId.replace(/_/g,' ')}; spendKey('r:'+inputId,1); addReag(plan.out,1); g.skills.woodcutting+=6+plan.labor*4; clean(); return plan; }
+function consumers(){
+  const used={};
+  const mark=id=>{ if(id) used[id]=1; };
+  if(window.WORKSHOP) WORKSHOP.RECIPES.forEach(r=>{ Object.keys(r.in||{}).forEach(mark); Object.keys(r.out||{}).forEach(mark); });
+  if(window.RECIPES) Object.keys(RECIPES.REAGENTS).forEach(mark);
+  if(window.HERBAL){ Object.keys(HERBAL.HERBS).forEach(mark); Object.keys(HERBAL.MYTHIC).forEach(mark);
+    Object.keys(HERBAL.BLENDS).forEach(k=>{ const b=HERBAL.BLENDS[k]; Object.keys(b.need||{}).forEach(id=>mark(id.replace(/^r:/,''))); Object.keys(b.mythNeed||{}).forEach(id=>mark(id.replace(/^r:/,''))); }); }
+  if(window.LUMBER){ Object.keys(LUMBER.SPECIES).forEach(sid=>{ mark(LUMBER.SPECIES[sid].log); LUMBER.ORDER.forEach(st=>{ if(st!=='log') mark(sid+'_'+st); }); }); }
+  ['herbs','ore','timber','iron','fieldstone','oak_beam','scraped_hide','trail_leather','charcoal','resin','oil'].forEach(mark);
+  return used;
+}
+function sources(){
+  const src={};
+  const mark=id=>{ if(id) src[id]=1; };
+  Object.keys(HERBS).forEach(b=>HERBS[b].forEach(mark));
+  Object.keys(ORE_BIO).forEach(b=>ORE_BIO[b].forEach(mark));
+  Object.keys(STONES).forEach(b=>STONES[b].forEach(mark));
+  Object.keys(WOODS).forEach(b=>WOODS[b].forEach(mark));
+  Object.keys(PARTS).forEach(k=>PARTS[k].forEach(p=>mark(p[0])));
+  Object.keys(TPL_PART).forEach(k=>mark(TPL_PART[k]));
+  ['royal_honey','alcohol_base','charcoal','resin','oil','black_powder','greek_fire','yew_stave'].forEach(mark);
+  return src;
+}
+function audit(){
+  const used=consumers(), src=sources();
+  const ids=Object.keys(R);
+  const unspawned=ids.filter(id=>!src[id]&&!(window.LUMBER&&LUMBER.parseItem(id)));
+  const dead=ids.filter(id=>!used[id]&&!(window.LUMBER&&LUMBER.parseItem(id)));
+  const lumberEnds=ids.filter(id=>window.LUMBER&&LUMBER.parseItem(id)&&LUMBER.parseItem(id).stage==='seasoned');
+  return {unspawned, dead, lumberEnds, ids:ids.length};
+}
 
 window.GATHERING={ R, TIER, REQ, RESPAWN, SKILLS, PARTS, CELL, HERBS, ORES:ORE_BIO, WOODS,
   init(o){ X=o; G(); buildMeshes(); registerWarm(); if(window.SEEDWORLD&&SEEDWORLD.setTreeGate) SEEDWORLD.setTreeGate(key=>{ const d=G().dep[key]; return !!(d>G().t); }); },
-  update, targets, gather, skin, addCarcass, clearDungeon, partsFor, where, whereNamed, notePlace, reagentMention, biomesFor, pickHerb, planRun, suggest, count, stand, spendKey, clean, weight, bagHTML, sell, mill, iconURL, skillLv, level, xpFor, highlightFor,
+  update, targets, gather, skin, addCarcass, clearDungeon, partsFor, skinLine, where, whereNamed, notePlace, reagentMention, biomesFor, pickHerb, planRun, suggest, count, stand, spendKey, clean, weight, bagHTML, sell, mill, iconURL, skillLv, level, xpFor, highlightFor, audit, consumers, sources,
   spawnHostile(kind,x,z){ try{ const m=SRD.makeMonster(kind); const g=critMesh(m); g.position.set(x,X.SW.heightAt(x,z),z); g.name='raid_'+kind; g.userData.sw=true; X.scene.add(g);
       const c={key:'raid_'+Date.now()+'_'+Math.random().toString(36).slice(2,6), kind, m, g, x, z, hx:x, hz:z, alive:true, ag:true, cd:0.8, hit:0, wt:0, tx:x, tz:z, critter:true, room:-1, raid:true}; crit.push(c); return c; }catch(e){ return null; } },
   spendPlan,

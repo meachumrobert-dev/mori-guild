@@ -32,6 +32,25 @@ const THEMES=[
     boss:'fireelem'}
 ];
 function pick(seed){ return THEMES[hash(String(seed))%THEMES.length].id; }
+function roomName(theme, i, roomN){
+  const names=(theme&&theme.rooms)||['Room'];
+  if(roomN<=1) return names[names.length-1];
+  if(i===0) return names[0];
+  if(i===roomN-1) return names[names.length-1];
+  const idx=Math.max(1, Math.min(names.length-2, Math.round(i*(names.length-1)/(roomN-1))));
+  return names[idx]||names[Math.min(i, names.length-1)];
+}
+function trashBands(theme, party){
+  theme=typeof theme==='string'?themeById(theme):(theme||THEMES[0]);
+  const bands=theme.bands.map(b=>b.filter(id=>id!==theme.boss));
+  const lv=party|0;
+  if(lv>=12){
+    if(theme.id==='crypt') return [['ghoul','wight','shadow'],['wight','shadow','mummy'],['wight','mummy','shadow'],['mummy','wight','ghoul']];
+    if(theme.id==='sewers') return [['spider','ochrejelly','gelcube'],['gelcube','ochrejelly','spider'],['ochrejelly','gelcube','centipede'],['ochrejelly','gelcube','spider']];
+    if(theme.id==='warren') return [['hobgoblin','bugbear','worg'],['bugbear','hobgoblin','worg'],['bugbear','worg','hobgoblin'],['bugbear','hobgoblin','worg']];
+  }
+  return bands.map(b=>b.length?b:theme.bands[0].filter(id=>id!==theme.boss));
+}
 function themeById(id){ return THEMES.filter(t=>t.id===id)[0]||THEMES[0]; }
 function carve(grid,x0,y0,x1,y1){
   const H=grid.length, W=grid[0].length;
@@ -53,7 +72,7 @@ function plan(seed, themeId, opt){
     const w=wide?11:8, h=wide?8:7;
     const x0=(i%2===0)?3:(Wt-3-w);
     const y1=y, y0=Math.max(2, y-h+1);
-    rooms.push({x0:x0, y0:y0, x1:x0+w-1, y1:y1, name:theme.rooms[i]||theme.rooms[theme.rooms.length-1]});
+    rooms.push({x0:x0, y0:y0, x1:x0+w-1, y1:y1, name:roomName(theme, i, roomN)});
     carve(grid,x0,y0,x0+w-1,y1);
     if(i){
       const prev=rooms[i-1];
@@ -96,13 +115,38 @@ function roster(theme, n, salt){
   const out=[];
   for(let i=0;i<rooms;i++){
     if(i===rooms-1){ out.push([i,[theme.boss]]); continue; }
-    const band=theme.bands[hash(String(salt)+'|band|'+i)%theme.bands.length];
+    const bands=trashBands(theme, (typeof salt==='object'?0:0));
+    const band=bands[hash(String(salt)+'|band|'+i)%bands.length];
     const count=2+(hash(String(salt)+'|n|'+i)%2);
     const list=[];
     for(let k=0;k<count;k++) list.push(band[hash(String(salt)+'|m|'+i+'|'+k)%band.length]);
     out.push([i,list]);
   }
   return out;
+}
+function legacyRoster(theme, seed){
+  theme=typeof theme==='string'?themeById(theme):(theme||THEMES[0]);
+  seed=String(seed==null?'mori':seed);
+  const rooms=8, out=[];
+  for(let i=0;i<rooms;i++){
+    if(i===rooms-1){ out.push([i,[theme.boss]]); continue; }
+    const band=theme.bands[Math.min(theme.bands.length-1, Math.floor(i*theme.bands.length/(rooms-1)))];
+    const n=i>4?3:2;
+    const list=[];
+    for(let k=0;k<n;k++) list.push(band[hash(seed+'|'+i+'|'+k)%band.length]);
+    out.push([i,list]);
+  }
+  return out;
+}
+function resumeEncounters(ds, seed, theme){
+  if(ds&&ds.roster&&ds.roster.length) return {rooms:ds.rooms||ds.roster.length, encounters:ds.roster, legacy:false, stored:true};
+  if(ds&&ds.rooms==null&&!ds.roster) return {rooms:8, encounters:legacyRoster(theme, seed), legacy:true, stored:false};
+  return null;
+}
+function stampRoster(ds, encounters){
+  if(!ds||ds.roster) return ds;
+  ds.roster=(encounters||[]).map(e=>[e[0], (e[1]||[]).slice()]);
+  return ds;
 }
 function walkable(plan){
   const g=plan.grid, H=g.length, W=g[0].length;
@@ -121,6 +165,6 @@ function walkable(plan){
   const camps=plan.camps.every(c=>seen[c[1]]&&seen[c[1]][c[0]]);
   return rooms&&camps;
 }
-root.DUNGEONS={THEMES, pick, themeById, plan, rollRun, roster, walkable, hash};
+root.DUNGEONS={THEMES, pick, themeById, plan, rollRun, roster, legacyRoster, resumeEncounters, stampRoster, walkable, hash, roomName, trashBands};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.DUNGEONS;
 })(typeof window!=='undefined'?window:globalThis);

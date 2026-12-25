@@ -100,7 +100,8 @@ ok(WORK.craft(bag,'bog_bloom').ok&&bag.bog_iron_bloom===1, 'the smithy blooms bo
 ok(WORK.craft(bag,'scraped_hide').ok&&bag.scraped_hide===1, 'the leather bench scrapes a hide');
 ok(WORK.craft(bag,'traveler_tisane').ok&&bag.traveler_tisane===1, 'the herb bench steeps a tisane');
 ok(WORK.craft(bag,'oak_beam').ok&&bag.oak_beam===1, 'a log becomes an oak beam');
-ok(WORK.craft({charcoal:9},'black_powder').cap&&WORK.craft({resin:2,oil:2},'greek_fire').cap, 'black powder and Greek fire are the ceiling');
+ok(WORK.craft({charcoal:9},'black_powder').ok&&WORK.craft({resin:2,oil:2},'greek_fire').ok, 'black powder and Greek fire craft, and they are the ceiling');
+ok(WORK.CAP.indexOf('black_powder')>=0&&WORK.CAP.indexOf('greek_fire')>=0, 'the cap list still names black powder and Greek fire');
 
 const old={gold:40, quests:{pell_seeds:{st:'active'}}, ore:6, inv:[{name:'Sword'}]};
 VILLAGE.migrate(old);

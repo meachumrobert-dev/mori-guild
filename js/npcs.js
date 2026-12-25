@@ -141,13 +141,20 @@ const BYID={}; DEFS.forEach(d=>BYID[d.id]=d);
 /* ---------- the scripted brain ---------- */
 const RX={ greet:/^(hi|hello|hey|howdy|greetings|good (morning|evening|day|afternoon)|well met|yo|hiya|sup)\b/, bye:/\b(bye|goodbye|farewell|see you|see ya|later|good ?night)\b/, thanks:/\b(thanks|thank you|thx|cheers)\b/,
   yes:/^(yes|yeah|yep|sure|ok|okay|i accept|accept|i will|i'll do it|deal|alright|of course|aye)\b/, no:/^(no|nope|not now|maybe later|decline|nah)\b/,
-  quest:/\b(quest|task|job for me|any work|work for (me|you)|need (help|anything)|can i help|help you|turn in|i'?m done|done|finished|brought|i have (it|them|the)|deliver|report|here you go|here it is|reward)\b/,
+  quest:/\b(quest|task|job for me|any work|work for (me|you)|need (help|anything)|can i help|help you|turn in|i'?m done|done|finished|brought|i have (it|them|the)|deliver|report|here you go|here it is|here is the|here's the|sealed gate|gate report|reward)\b/,
   haggle:/\b(haggle|discount|cheaper|bargain|lower (the )?price|better price|deal\?)\b/, who:/\b(who are you|your name|what'?s your name|introduce|tell me about yourself)\b/, work:/\b(what do you do|your job|your work|what are you doing|busy)\b/,
   place:/\b(where am i|this place|this town|this city|about (here|the town|the city|this)|what is this)\b/, rumor:/\b(rumou?rs?|news|gossip|heard anything|what'?s new|anything new)\b/,
   mori:/\bmori\b/, delroth:/\b(delroth|clan lord)\b/, blight:/\b(blight|coilblight|corruption|purge|cleanse)\b/, legion:/\b(legion|death of earth|warden)\b/,
   food:/\b(food|eat|hungry|drink|ale|stew|supper|lunch|breakfast)\b/, sleep:/\b(sleep|tired|bed|night)\b/, rep:/\b(think of me|like me|reputation|rep|standing|trust me)\b/, mem:/\b(remember me|do you remember|know me|met before)\b/,
   rules:/\b(rules?|behave|law|laws)\b/, compliment:/\b(nice|great|awesome|love|beautiful|cool|amazing|wonderful|you rock)\b/, insult:/\b(stupid|ugly|idiot|hate you|shut up|dumb|useless)\b/,
   gift:/\b(gift|present|for you|brought you|give you)\b/, persona:/\b(my (name|class|race|background|story|bio)|who am i|about me)\b/ };
+function personaTitle(persona){
+  const name=String(persona&&persona.name||'');
+  const cls=String(persona&&persona.cls||'');
+  if(/tinker/i.test(name)) return 'Artificer';
+  if(/^wizard$/i.test(cls)&&/tinker|artificer/i.test(name+' '+(persona.background||'')+' '+(persona.bio||''))) return 'Artificer';
+  return cls;
+}
 function pick(arr, n){ if(!arr||!arr.length) return ''; if(typeof arr==='string') return arr; return arr[Math.abs(n|0)%arr.length]; }
 function fill(s, st){ return String(s||'').replace(/\{name\}/g,st.player||'friend').replace(/\{visits\}/g,String(st.mem.met||1)).replace(/\{pct\}/g,String(st.world&&st.world.pct!=null?st.world.pct:'?')); }
 function altPick(arr, seed){ if(!arr||!arr.length) return ''; if(typeof arr==='string') return arr; const i=Math.abs(seed|0)%arr.length; return {text:arr[i], i, n:arr.length, all:arr}; }
@@ -174,7 +181,7 @@ function npcReply(npc, text, state){ const P=npc.P, m=Object.assign({met:0,talks
     else say('Nothing of yours is waiting in the ledger.');
     return out; }
   if(t===''){ intent('open'); if(ready.length) m.pendingTurnIn=ready[0].id; if(!m.met||m.met<=1&&m.talks<=1) say(pick(P.greet,n)); else say(pick(P.again,n));
-    if(bondTier>=1&&persona.name&&persona.name!=='friend'){ say(bondTier>=2?('Good to see you, '+persona.name+(persona.cls?' the '+persona.cls:'')+'.'):('Ah — '+persona.name+', yes?')); }
+    if(bondTier>=1&&persona.name&&persona.name!=='friend'){ const title=personaTitle(persona); say(bondTier>=2?('Good to see you, '+persona.name+(title?' the '+title:'')+'.'):('Ah — '+persona.name+', yes?')); }
     if(bondTier>=3&&P.trusted) say(pick(P.trusted,n));
     if(state.world&&state.world.mantleBound&&(npc.home==='haven'||npc.home==='clan')&&!m.saidMantle){ m.saidMantle=1; say('You\'re the one who bound the Pale Wolf\'s Mantle. Thank you.'); }
     if(ready.length) say('"'+ready[0].title+'" is ready. Say yes, or "turn in", and I will pay the ledger.');
@@ -248,7 +255,7 @@ function hour(){ return (X.S().clock||0)/X.DAY*24; }
 function spawn(d, g, A, F, root, existing){ const n={d, g, spots:resolve(d,A,F), x:0, z:0, yaw:0, act:'work', walking:false, existing:!!existing, F};
   const h=hour(), a=phaseAt(d,h), sp=target(n,a,h); n.x=sp.x; n.z=sp.z; n.act=a; place(n,0); if(root&&!existing) root.add(g); live.push(n); return n; }
 function target(n,a,h){ if(a==='work'){ const w=n.spots.work; return w[Math.floor(h/1.5)%w.length]; } return n.spots[a]||n.spots.work[0]; }
-function turnPhrase(t){ return /\b(turn in|i'?m done|finished the quest|brought it|here you go|here it is|here is your|here'?s your|brought you|i (?:have|brought) the|your shield|the shield)\b/.test(String(t||'').toLowerCase()); }
+function turnPhrase(t){ return /\b(turn in|i'?m done|finished the quest|brought it|here you go|here it is|here is your|here'?s your|here is the|here's the|brought you|i (?:have|brought) the|your shield|the shield|sealed gate report|gate report from korrin|korrin'?s (?:sealed )?report)\b/.test(String(t||'').toLowerCase()); }
 function place(n,t){ const y=X.hAt(n.x,n.z), g=n.g; if(!g) return; const bunk=n.act==='sleep'&&!n.walking&&n.d.id!=='grizzik'; const lay=bunk&&n.d.bed; const sit=n.act==='eat'&&!n.walking;
   g.position.set(n.x, y+(n.walking?Math.abs(Math.sin(t*7))*0.05:0)+(lay?0.62:bunk?0.42:0)-(sit?0.12:0), n.z); g.rotation.set(0, n.yaw, lay?Math.PI/2:0);
   if(g.userData.label){ const p=X.player.pos; g.userData.label.visible=Math.hypot(p.x-n.x,p.z-n.z)<16; } }
@@ -273,8 +280,28 @@ function liveOf(id){ return live.find(n=>n.d.id===id&&present(n)); }
 function posOf(n){ if(n.d.existing==='grizzik'){ const st=X.STATIONS.forge; return {x:st.x-1.5, z:st.z}; } return {x:n.x, z:n.z}; }
 function nearest(r){ const p=X.player.pos; let best=null, bd=r||3.2; live.forEach(n=>{ if(!present(n)) return; const q=posOf(n), d=Math.hypot(q.x-p.x,q.z-p.z); if(d<bd){ bd=d; best=n; } }); return best; }
 function targets(){ const out=[]; if(!X||X.mode()!=='world') return out; live.forEach(n=>{ if(!present(n)||n.d.id==='brakka') return; /* Brakka keeps her shop target (demonclan); 💬 Talk or the shop's Talk button opens her chat */ const asleep=phaseAt(n.d,hour())==='sleep'&&n.d.id!=='grizzik';
-  out.push({get x(){ return posOf(n).x; }, get z(){ return posOf(n).z; }, r:2.4, npc:n.d.id, label:'💬 Talk to '+n.d.name+' · '+n.d.role+(asleep?' (asleep)':''), act:()=>X.openNpc(n.d.id)}); }); return out; }
+  out.push({get x(){ return posOf(n).x; }, get z(){ return posOf(n).z; }, r:2.4, kind:'talk', npc:n.d.id, label:'💬 Talk to '+n.d.name+' · '+n.d.role+(asleep?' (asleep)':''), act:()=>X.openNpc(n.d.id)}); }); return out; }
+function pickPrompt(list, x, z){
+  const prio=t=>{
+    if(t&&t.prio!=null) return t.prio;
+    const lab=String(t&&t.label||'');
+    if(/Climb back|Portal home|Enter the /.test(lab)||t.kind==='portal'||t.kind==='exit'||t.kind==='dungeon') return 100;
+    if(/Campfire/.test(lab)||t.kind==='campfire') return 90;
+    if(t.kind==='station'||t.kind==='hall'||t.kind==='chest'||/Buy Potion|Item Creation Bench|Guild Hall \(rest|Alchemy table|Grizzik at the forge|Enchanting|Loot chest|Boss chest/.test(lab)) return 80;
+    if(t.kind==='talk') return 70;
+    if(/Skin the /.test(lab)) return 10;
+    return 40;
+  };
+  let best=null, bp=-1, bd=1e9;
+  (list||[]).forEach(t=>{
+    const d=Math.hypot((t.x||0)-x, (t.z||0)-z);
+    if(d>=(t.r==null?3:t.r)) return;
+    const p=prio(t);
+    if(p>bp||(p===bp&&d<bd)){ bp=p; bd=d; best=t; }
+  });
+  return best;
+}
 function counts(){ const by={guild:0,bard:0,clan:0,haven:0}; DEFS.forEach(d=>by[d.home]++); return {total:DEFS.length, by, live:live.length}; }
-window.NPCS={ DEFS, turnPhrase, init(o){ X=o; vmat=new T.MeshLambertMaterial({vertexColors:true}); buildGuild(); }, siteHook, update, targets, nearest, byId, liveOf, present, posOf, phaseAt:(id,h)=>phaseAt(BYID[id],h==null?hour():h), hour, counts,
+window.NPCS={ DEFS, turnPhrase, pickPrompt, init(o){ X=o; vmat=new T.MeshLambertMaterial({vertexColors:true}); buildGuild(); }, siteHook, update, targets, nearest, byId, liveOf, present, posOf, phaseAt:(id,h)=>phaseAt(BYID[id],h==null?hour():h), hour, counts,
   npcReply:(npc,text,state)=>brain(npc,text,state), scriptedReply:npcReply, setBrain(fn){ brain=typeof fn==='function'?fn:npcReply; }, get live(){ return live; }, RX };
 })();

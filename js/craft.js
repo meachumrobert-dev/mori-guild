@@ -45,9 +45,9 @@ const BASES={
   hat:       {name:'Wide-brim Hat', kind:'wondrous', price:1, fx:{}},
   scroll:    {name:'Scroll', kind:'scroll', price:0, fx:{}, use:'scroll', feat:'scribe'},
   potion:    {name:'Potion', kind:'potion', price:0, fx:{}, use:'potion', feat:'brew'},
-  wand:      {name:'Wand', kind:'wand', price:0, fx:{}, use:'wand', feat:'wand'},
-  rod:       {name:'Rod', kind:'rod', price:0, fx:{}, feat:'rod'},
-  staff:     {name:'Staff', kind:'staff', price:0, fx:{}, feat:'staff'}
+  wand:      {name:'Wand', kind:'wand', price:0, fx:{}, use:'wand', feat:'wand', charges:50},
+  rod:       {name:'Rod', kind:'rod', price:0, fx:{}, feat:'rod', charges:10},
+  staff:     {name:'Staff', kind:'staff', price:0, fx:{}, feat:'staff', charges:10}
 };
 const KIND_FEAT={armor:'arms', weapon:'arms', ring:'ring', wondrous:'wondrous'};
 Object.values(BASES).forEach(b=>{ if(!b.feat) b.feat=KIND_FEAT[b.kind]; });
