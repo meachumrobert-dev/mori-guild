@@ -1,30 +1,158 @@
-/* Gravity-consistent water, galactic-center pull, and planetary wobble.
+/* Gravity-consistent water, exact Earth–Moon–Sun tides, and the Milky Way frame.
    Sea level is an equipotential, not a local shore offset. Towns sit above
-   high tide. Docks sit on the living shoreline. */
+   high tide. Docks sit on the living shoreline.
+   Real solar-system and nearby-star constants are allowed. No real towns. */
 (function(root){
 'use strict';
-const TILT=23.44*Math.PI/180;
+const DEG=Math.PI/180;
+const TILT_DEG=23.436;
+const TILT_DEG_SHORT=23.44;
+const TILT=TILT_DEG*DEG;
 const PRECESS=0.00012;
 const NUTATE=0.00007;
 const TIDE_AMP=0.55;
 const GAL_PULL=0.018;
+const EARTH_RADIUS_KM=6371;
+const MORI_RADIUS_KM=3185;
+const MORI_REGIONS=1536;
+const SOLAR_PULL=3;
+const MOON={
+  lock:'1:1',
+  siderealDays:27.322,
+  synodicDays:29.531,
+  distanceKm:384400,
+  inclinationDeg:5.145,
+  libLonDeg:7.9,
+  libLatDeg:6.7
+};
+const GALAXY={
+  tiltDeg:60.2,
+  distLy:26670,
+  distKpc:8.178,
+  spur:'Orion-Cygnus Spur',
+  speedKmS:[220,230],
+  yearMyr:[225,250],
+  bobLy:[200,250],
+  bobMyr:[32,35]
+};
+const MILKY={
+  kind:'barred spiral',
+  diameterLy:[100000,105700],
+  thinDiskLy:1000,
+  thickDiskLy:3000,
+  bulgeLy:[10000,16000],
+  barLy:27000,
+  bulgeHaloAspect:[2,5],
+  arms:['Perseus','Scutum-Centaurus','Sagittarius-Carina','Norma-Outer','Orion Spur']
+};
+const STARS=[
+  {id:'proxima', name:'Proxima Centauri', ly:4.2465},
+  {id:'aca', name:'Alpha Centauri A', ly:4.344},
+  {id:'acb', name:'Alpha Centauri B', ly:4.344},
+  {id:'barnard', name:"Barnard's Star", ly:5.963},
+  {id:'wolf359', name:'Wolf 359', ly:7.856},
+  {id:'siriusa', name:'Sirius A', ly:8.60},
+  {id:'siriusb', name:'Sirius B', ly:8.60},
+  {id:'epseri', name:'Epsilon Eridani', ly:10.475},
+  {id:'tauceti', name:'Tau Ceti', ly:11.912}
+];
 function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function daysOf(clock){ return (clock||0)/24; }
+function moonState(clock){
+  const day=daysOf(clock);
+  const sidereal=day/MOON.siderealDays;
+  const synodic=day/MOON.synodicDays;
+  const lon=((sidereal%1)+1)%1*Math.PI*2;
+  const phase=((synodic%1)+1)%1;
+  const inc=MOON.inclinationDeg*DEG;
+  const libLon=MOON.libLonDeg*Math.sin(lon)*DEG;
+  const libLat=MOON.libLatDeg*Math.sin(lon*2+inc)*DEG;
+  const dist=MOON.distanceKm*(1+0.0549*Math.cos(lon));
+  return {
+    lock:MOON.lock,
+    faceLocked:true,
+    siderealDays:MOON.siderealDays,
+    synodicDays:MOON.synodicDays,
+    distanceKm:dist,
+    meanDistanceKm:MOON.distanceKm,
+    inclinationDeg:MOON.inclinationDeg,
+    lon, phase, libLon, libLat,
+    libLonDeg:libLon/DEG,
+    libLatDeg:libLat/DEG,
+    x:Math.cos(lon)*dist,
+    y:Math.sin(lon)*Math.sin(inc)*dist,
+    z:Math.sin(lon)*Math.cos(inc)*dist
+  };
+}
+function sunState(clock){
+  const day=daysOf(clock);
+  const year=day/365.256;
+  const lon=((year%1)+1)%1*Math.PI*2;
+  const distKm=149597870.7*(1-0.0167*Math.cos(lon));
+  return {lon, distKm, year, x:Math.cos(lon)*distKm, y:0, z:Math.sin(lon)*distKm};
+}
+function tideField(clock){
+  const moon=moonState(clock);
+  const sun=sunState(clock);
+  const moonVec={x:moon.x, y:moon.y, z:moon.z, mag:moon.distanceKm};
+  const sunVec={x:sun.x, y:sun.y, z:sun.z, mag:sun.distKm};
+  const ml=Math.hypot(moonVec.x, moonVec.y, moonVec.z)||1;
+  const sl=Math.hypot(sunVec.x, sunVec.y, sunVec.z)||1;
+  const align=(moonVec.x*sunVec.x+moonVec.y*sunVec.y+moonVec.z*sunVec.z)/(ml*sl);
+  const spring=Math.abs(align);
+  const moonAmp=TIDE_AMP;
+  const sunAmp=TIDE_AMP*0.46*SOLAR_PULL;
+  const moonTide=Math.cos(moon.lon*2)*moonAmp;
+  const sunTide=Math.cos(sun.lon*2)*sunAmp;
+  const tide=moonTide+sunTide*(0.55+0.45*spring);
+  return {
+    moon:moonVec, sun:sunVec, moonTide, sunTide, tide,
+    spring:spring>0.72, neap:spring<0.28, align, solarPull:SOLAR_PULL
+  };
+}
+function galaxyState(clock){
+  const day=daysOf(clock);
+  const yearMyr=(GALAXY.yearMyr[0]+GALAXY.yearMyr[1])/2;
+  const bobMyr=(GALAXY.bobMyr[0]+GALAXY.bobMyr[1])/2;
+  const bobAmp=(GALAXY.bobLy[0]+GALAXY.bobLy[1])/2;
+  const galYearFrac=(day/365.256)/(yearMyr*1e6);
+  const bob=Math.sin(day/365.256/(bobMyr*1e6)*Math.PI*2)*bobAmp;
+  const tilt=GALAXY.tiltDeg*DEG;
+  return {
+    tiltDeg:GALAXY.tiltDeg, tilt,
+    distLy:GALAXY.distLy, distKpc:GALAXY.distKpc,
+    spur:GALAXY.spur,
+    speedKmS:(GALAXY.speedKmS[0]+GALAXY.speedKmS[1])/2,
+    yearMyr, bobLy:bob, bobAmp,
+    gx:Math.sin(tilt), gy:Math.cos(tilt)*0.08, gz:Math.cos(tilt),
+    galYearFrac
+  };
+}
 function wobble(clock, seed){
   const t=(clock||0)*0.017+(seed?String(seed).length*0.01:0);
-  const tilt=TILT+Math.sin(t*0.37)*0.012;
-  const precess=(t*PRECESS)%(Math.PI*2);
-  const nutate=Math.sin(t*1.7)*NUTATE;
-  const tide=Math.sin(t*2.1+precess)*TIDE_AMP+Math.sin(t*0.53+nutate)*TIDE_AMP*0.35;
-  return {tilt, precess, nutate, tide, clock:clock||0};
+  const moon=moonState(clock);
+  const sun=sunState(clock);
+  const tides=tideField(clock);
+  const gal=galaxyState(clock);
+  const tilt=TILT+Math.sin(t*0.37)*0.012+moon.libLat*0.15;
+  const precess=(t*PRECESS+moon.lon*0.002)%(Math.PI*2);
+  const nutate=Math.sin(t*1.7)*NUTATE+moon.libLon*0.08;
+  const tide=tides.tide+Math.sin(t*0.53+nutate)*TIDE_AMP*0.12;
+  return {
+    tilt, precess, nutate, tide, clock:clock||0,
+    tiltDeg:TILT_DEG, moon, sun, tides, galaxy:gal,
+    earthRadiusKm:EARTH_RADIUS_KM, moriRadiusKm:MORI_RADIUS_KM, regions:MORI_REGIONS
+  };
 }
 function galacticPull(dir){
   dir=dir||[0,0,1];
-  const gx=0.18, gy=0.04, gz=0.98;
+  const gal=galaxyState(0);
+  const gx=gal.gx, gy=gal.gy, gz=gal.gz;
   const gl=Math.hypot(gx,gy,gz)||1;
   const dx=dir[0]||0, dy=dir[1]||0, dz=dir[2]||1;
   const dl=Math.hypot(dx,dy,dz)||1;
   const dot=(dx*gx+dy*gy+dz*gz)/(dl*gl);
-  return {x:gx/gl, y:gy/gl, z:gz/gl, lean:dot*GAL_PULL, mag:GAL_PULL};
+  return {x:gx/gl, y:gy/gl, z:gz/gl, lean:dot*GAL_PULL, mag:GAL_PULL, tiltDeg:GALAXY.tiltDeg, distLy:GALAXY.distLy, spur:GALAXY.spur};
 }
 function planetSeaElev(){ return 0; }
 function localSeaY(opt){
@@ -112,9 +240,27 @@ function navGrid(pos, clock, seed){
     zone:[clamp(zoneX,0,99), clamp(zoneZ,0,99)],
     galactic:g,
     wobble:w,
-    roll:pos.roll||0
+    roll:pos.roll||0,
+    moon:w.moon,
+    sun:w.sun,
+    tides:w.tides,
+    galaxy:w.galaxy,
+    stars:STARS,
+    milky:MILKY
   };
 }
-root.GRAVITY={TILT, TIDE_AMP, wobble, galacticPull, localSeaY, highTide, coastal, settle, dryFloor, shorePoint, navGrid, planetSeaElev};
+function chart(clock){
+  const w=wobble(clock, 'star-seed');
+  return {
+    earth:{radiusKm:EARTH_RADIUS_KM, moriRadiusKm:MORI_RADIUS_KM, tiltDeg:TILT_DEG, tiltDegShort:TILT_DEG_SHORT, regions:MORI_REGIONS, areaRatio:0.25},
+    moon:w.moon, sun:w.sun, tides:w.tides, galaxy:w.galaxy, milky:MILKY, stars:STARS, solarPull:SOLAR_PULL
+  };
+}
+root.GRAVITY={
+  TILT, TILT_DEG, TILT_DEG_SHORT, TIDE_AMP, EARTH_RADIUS_KM, MORI_RADIUS_KM, MORI_REGIONS, SOLAR_PULL,
+  MOON, GALAXY, MILKY, STARS,
+  wobble, galacticPull, localSeaY, highTide, coastal, settle, dryFloor, shorePoint, navGrid, planetSeaElev,
+  moonState, sunState, tideField, galaxyState, chart
+};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.GRAVITY;
 })(typeof window!=='undefined'?window:globalThis);

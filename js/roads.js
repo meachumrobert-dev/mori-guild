@@ -75,6 +75,35 @@ function samples(seg, opt){
   }
   return out;
 }
+function densify(pts, step){
+  pts=(pts||[]).map(p=>({x:p.x, z:p.z}));
+  if(pts.length<2) return pts;
+  step=step||4;
+  const out=[pts[0]];
+  for(let i=1;i<pts.length;i++){
+    const a=pts[i-1], b=pts[i];
+    const len=Math.hypot(b.x-a.x, b.z-a.z)||0;
+    const n=Math.max(1, Math.round(len/step));
+    for(let k=1;k<=n;k++){
+      const t=k/n;
+      out.push({x:a.x+(b.x-a.x)*t, z:a.z+(b.z-a.z)*t});
+    }
+  }
+  return out;
+}
+function samplesPoly(pts, opt){
+  opt=opt||{};
+  let controls=(pts||[]).map(p=>({x:p.x, z:p.z}));
+  if(opt.smooth&&root.TOWNBASE) controls=root.TOWNBASE.smoothPolyline(controls, opt.rounds==null?3:opt.rounds);
+  if(opt.plots&&root.TOWNBASE) controls=root.TOWNBASE.avoidPlots(controls, opt.plots, 2.8);
+  const dense=densify(controls, opt.step||4);
+  const heightAt=opt.heightAt||function(){ return 0; };
+  return dense.map(p=>({x:p.x, z:p.z, ground:heightAt(p.x, p.z)}));
+}
+function layPoly(pts, opt){
+  opt=opt||{};
+  return grade(samplesPoly(pts, opt), opt);
+}
 function endsOf(segs){
   const ends=[];
   (segs||[]).forEach((seg,i)=>{
@@ -237,6 +266,20 @@ function build(segs, heightAt, opt){
   });
   return {meshes, bridges};
 }
+function buildPoly(lines, heightAt, opt){
+  opt=opt||{};
+  const height=heightAt||function(){ return 0; };
+  const meshes=[], bridges=[];
+  (lines||[]).forEach((pts,i)=>{
+    if(!pts||pts.length<2) return;
+    const laid=layPoly(pts, Object.assign({heightAt:height, smooth:true, step:opt.step||4}, opt));
+    if(!laid.points||laid.points.length<2) return;
+    const id=opt.id?opt.id(pts,i):('lane-'+i);
+    const rib=ribbon(laid.points, opt);
+    meshes.push({id, kind:'ribbon', points:laid.points, pos:rib.pos, nor:rib.nor, col:rib.col, idx:rib.idx, material:rib.material});
+  });
+  return {meshes, bridges};
+}
 function audit(list){
   const seen={}, bad=[];
   (list||[]).forEach(m=>{
@@ -303,6 +346,6 @@ function bridgeGeom(b){
   }
   return {style, pos, idx, span, width:w, bays, piece, snap:true};
 }
-root.ROADS={MAX_SLOPE, FILL, CUT, LIFT, HALF, SHOULDER, MAT, bend, at, meander, splineAt, samples, grade, lay, ribbon, sample, build, audit, earth, bridgeStyle, styleFor, trollFor, crossing, bridgeGeom, endsOf, snapOnto};
+root.ROADS={MAX_SLOPE, FILL, CUT, LIFT, HALF, SHOULDER, MAT, bend, at, meander, splineAt, samples, densify, samplesPoly, grade, lay, layPoly, ribbon, sample, build, buildPoly, audit, earth, bridgeStyle, styleFor, trollFor, crossing, bridgeGeom, endsOf, snapOnto};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.ROADS;
 })(typeof window!=='undefined'?window:globalThis);
