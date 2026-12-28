@@ -111,7 +111,7 @@ ok(RECIPES.REAGENTS.chamomile&&RECIPES.REAGENTS.troll_blood, 'alchemy still know
 
 /* ---------- skinning: every SRD monster ---------- */
 const monsters=Object.keys(SRD.MONSTERS);
-ok(monsters.length===35, 'the bestiary still has 35 monsters ('+monsters.length+')');
+ok(monsters.length===36, 'the bestiary still has 36 monsters, including Winter Wolf ('+monsters.length+')');
 monsters.forEach(id=>{
   const parts=ctx.GATHERING.PARTS[id];
   ok(parts&&parts.length&&parts.every(p=>p[2]>=1||p[1]>=1), id+' has a direct skinning entry');

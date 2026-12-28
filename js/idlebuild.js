@@ -116,7 +116,8 @@ function beginCatchUp(){ const c=cfg(); const now=Date.now(); catchQ=[]; summary
   const p0=progress();
   if(p0.built>=p0.total){
     summary={ticks:0, terrain:0, roads:0, villages:0, cities:0, pois:0, ids:{}, names:{}, elapsed, owed:0, skipped:n, finished:true, built:p0.built, total:p0.total, told:true};
-    showSummary(summary, true); shownSummary=true;
+    if(!c.finishedTold){ showSummary(summary, true); c.finishedTold=true; }
+    shownSummary=true;
     return {owed:0, elapsed, missing:false, finished:true, skipped:n};
   }
   summary={ticks:0, terrain:0, roads:0, villages:0, cities:0, pois:0, ids:{}, names:{}, elapsed, owed:n, told:false};

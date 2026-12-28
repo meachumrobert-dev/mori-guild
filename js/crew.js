@@ -11,7 +11,7 @@ const ROLES={
 const AGGRO={aggressive:14, defensive:6, passive:0};
 const STANCES=['aggressive','defensive','passive'];
 const BLESS_RANGE=12;
-const CATCH=20;
+const CATCH=8;
 const STUCK=3;
 function roleOf(mate){
   const n=String(mate.role||mate.name||'').toLowerCase();

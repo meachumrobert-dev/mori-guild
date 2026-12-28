@@ -37,8 +37,8 @@ function meander(x1, z1, x2, z2, opt){
   const seed=opt.roadSeed;
   if(!sway&&(seed==null||seed==='')) return [{x:x1,z:z1},{x:x2,z:z2}];
   const rand=rngOf(seed==null||seed===''?('sway'+sway):seed);
-  const knots=Math.max(2, Math.min(6, Math.round(len/70)));
-  const amp=sway||Math.min(28, len*0.1);
+  const knots=Math.max(2, Math.min(opt.smooth?10:6, Math.round(len/(opt.smooth?42:70))));
+  const amp=sway||Math.min(opt.smooth?16:28, len*(opt.smooth?0.06:0.1));
   const waves=len>80?(2+Math.floor(rand()*2)):1;
   const heightAt=opt.heightAt;
   const pts=[{x:x1,z:z1}];
@@ -64,7 +64,9 @@ function samples(seg, opt){
   const len=Math.hypot(x2-x1, z2-z1)||1;
   const step=opt.step||24;
   const n=Math.max(2, Math.min(opt.cap||28, Math.round(len/step)));
-  const controls=meander(x1,z1,x2,z2,opt);
+  let controls=meander(x1,z1,x2,z2,opt);
+  if(opt.smooth&&root.TOWNBASE) controls=root.TOWNBASE.smoothPolyline(controls, 2);
+  if(opt.plots&&root.TOWNBASE) controls=root.TOWNBASE.avoidPlots(controls, opt.plots, 2.6);
   const heightAt=opt.heightAt||function(){ return 0; };
   const out=[];
   for(let i=0;i<=n;i++){
@@ -72,6 +74,25 @@ function samples(seg, opt){
     out.push({x:p.x, z:p.z, ground:heightAt(p.x, p.z)});
   }
   return out;
+}
+function endsOf(segs){
+  const ends=[];
+  (segs||[]).forEach((seg,i)=>{
+    if(!seg||seg.length<4) return;
+    const yaw=Math.atan2(seg[3]-seg[1], seg[2]-seg[0]);
+    ends.push({i, end:'a', x:seg[0], z:seg[1], yaw:yaw+Math.PI});
+    ends.push({i, end:'b', x:seg[2], z:seg[3], yaw});
+  });
+  return ends;
+}
+function snapOnto(ends, x, z, maxD){
+  maxD=maxD==null?6:maxD;
+  let best=null, bd=maxD;
+  (ends||[]).forEach(e=>{
+    const d=Math.hypot(e.x-x, e.z-z);
+    if(d<bd){ bd=d; best=e; }
+  });
+  return best;
 }
 function styleFor(seed, index, tech){
   if(seed==null||seed==='') return (index%4)===3?'plank':bridgeStyle(tech);
@@ -282,6 +303,6 @@ function bridgeGeom(b){
   }
   return {style, pos, idx, span, width:w, bays, piece, snap:true};
 }
-root.ROADS={MAX_SLOPE, FILL, CUT, LIFT, HALF, SHOULDER, MAT, bend, at, meander, splineAt, samples, grade, lay, ribbon, sample, build, audit, earth, bridgeStyle, styleFor, trollFor, crossing, bridgeGeom};
+root.ROADS={MAX_SLOPE, FILL, CUT, LIFT, HALF, SHOULDER, MAT, bend, at, meander, splineAt, samples, grade, lay, ribbon, sample, build, audit, earth, bridgeStyle, styleFor, trollFor, crossing, bridgeGeom, endsOf, snapOnto};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.ROADS;
 })(typeof window!=='undefined'?window:globalThis);

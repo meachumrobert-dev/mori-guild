@@ -25,6 +25,7 @@ const MONSTERS={
   boar:     {name:'Boar',           hp:'3d8+12',ac:16, atk:4, dmg:'1d8+3', color:'#6a4a3a', size:0.9, speed:3.2, xp:2, shape:'beast', type:'animal'},
   blackbear:{name:'Black Bear',     hp:'3d8+6', ac:13, atk:4, dmg:'1d4+2', color:'#3a2a22', size:1.3, speed:2.8, xp:3, shape:'beast', type:'animal'},
   direwolf: {name:'Dire Wolf',      hp:'6d8+18',ac:14, atk:7, dmg:'1d8+4', color:'#4a4a4e', size:1.4, speed:4.0, xp:4, shape:'beast', type:'animal'},
+  winterwolf:{name:'Winter Wolf',   hp:'6d10+18',ac:15, atk:8, dmg:'1d8+6', color:'#d8e4ee', size:1.45, speed:4.0, xp:5, shape:'beast', type:'magical'},
   owlbear:  {name:'Owlbear',        hp:'5d10+25',ac:15, atk:7, dmg:'1d6+5', color:'#8a6a3a', size:1.6, speed:2.6, xp:6, shape:'beast', type:'magical'},
   stirge:   {name:'Stirge',         hp:'1d8',   ac:16, atk:6, dmg:'1d3',   color:'#6a3030', size:0.45, speed:3.0, xp:1, shape:'vermin', type:'magical'},
   spider:   {name:'Monstrous Spider',hp:'2d8+2',ac:14, atk:4, dmg:'1d6',  color:'#2a2a28', size:0.8, speed:2.6, xp:2, shape:'vermin', type:'vermin'},

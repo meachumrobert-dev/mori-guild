@@ -197,6 +197,7 @@ body.phone.land #hotbar,body.phone.wide #hotbar{left:calc(204px + env(safe-area-
 body.phone.wide:not(.land) #hotbar{right:calc(10px + 140px + 8px + env(safe-area-inset-right))}
 body.phone.land #moriLine{max-width:none;font-size:13px}
 body.phone:not(.land):not(.stayport) #turnHint{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px;padding:8px 10px;background:rgba(14,11,22,.97);border:1px solid var(--ln);border-radius:14px}
+body.phone:has(.panel.open) #turnHint,body.phone.menu #turnHint,body.phone:has(.panel.open) #sugg{display:none!important}
 body.phone #turnHint button{min-height:48px;min-width:48px}
 </style>
 </head>
@@ -243,7 +244,7 @@ body.phone #turnHint button{min-height:48px;min-width:48px}
   <div id="sheetTabs"></div>
   <button id="bHero">🧬 HeroLock</button><button id="bJobs">🔨 Mori's Jobs</button><button id="bBag">🎒 Bag &amp; Painter</button>
   <button id="bTalk">💬 Talk</button><button id="bQuests">📜 Quests</button><button id="bElder">Elder</button><button id="bBoard">Board</button><button id="bRep">Rep</button><button id="bLore">🃏 Lore</button><button id="bMem">💛 Memory</button><button id="bPersona">🪪 Persona</button><button id="bBeat">🥁 Beat</button><button id="bBlue">🟦 Blue room</button>
-  <button id="bGlobe">🌍 Globe</button><button id="bNewWorld">New World / Reset</button><button id="bLook" type="button">☀ Look</button><label id="brightLab">Bright <input id="bright" type="range" min="70" max="150" value="100" aria-label="Brightness"></label><button id="bTablet">🪨 Tablet</button><button id="bCull" type="button">👁 Cull</button><button id="bHelp">❔ How to play</button><button id="bReset">↺ Reset</button><button id="bForget">Forget everything</button>
+  <button id="bGlobe">🌍 Globe</button><button id="bFlagship">🚀 Star Seed</button><button id="bNewWorld">New World / Reset</button><button id="bLook" type="button">☀ Look</button><label id="brightLab">Bright <input id="bright" type="range" min="70" max="150" value="100" aria-label="Brightness"></label><button id="bTablet">🪨 Tablet</button><button id="bCull" type="button">👁 Cull</button><button id="bHelp">❔ How to play</button><button id="bReset">↺ Reset</button><button id="bForget">Forget everything</button>
 </div>
 
 <div class="panel" id="questP"><h3>📜 Quest log <button data-close="questP">✕</button></h3><div class="body" id="questBody"></div></div>
@@ -378,6 +379,11 @@ body.phone #turnHint button{min-height:48px;min-width:48px}
 <script src="js/threat.js"></script>
 <script src="js/kindling.js"></script>
 <script src="js/lifecycle.js"></script>
+<script src="js/gravity.js"></script>
+<script src="js/townbase.js"></script>
+<script src="js/sensation.js"></script>
+<script src="js/persona-engine.js"></script>
+<script src="js/flagship.js"></script>
 <script src="js/seedfall.js"></script>
 <script src="js/game.js"></script>
 </body>
