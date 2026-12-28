@@ -56,6 +56,7 @@ function spawnTable(base, opt){
   const table=(base||[]).slice();
   const extra=[];
   if(r.tier>=2) extra.push('direwolf','boar');
+  if(r.tier>=2&&(opt.biome==='snow'||opt.biome==='tundra')) extra.push('winterwolf');
   if(r.tier>=3) extra.push('owlbear','troll');
   if(r.miasma) extra.push('skeleton','ghoul','shadow');
   if(r.blight) extra.push('wolf','zombie');
@@ -67,7 +68,9 @@ function overtier(seed, regionId, area){
   const h=hash(String(seed)+'|over|'+regionId);
   if(h%100>=7) return null;
   const tier=(area&&area.tier!=null)?area.tier:areaTier({stage:2});
-  return {id:'over-'+regionId, region:regionId, plus:4, level:tier+4, name:'Over-tier rift', quest:'close_rift_'+regionId};
+  const biome=(area&&area.biome)||'wild';
+  const tag=(area&&area.name)||('region '+regionId);
+  return {id:'over-'+regionId, region:regionId, plus:4, level:tier+4, name:tag+' rift', biome:biome, seed:String(seed)+'|rift|'+regionId+'|'+biome, quest:'close_rift_'+regionId};
 }
 function magicNeed(spellLvl, enh){
   const n=Math.max(spellLvl||0, enh||0);

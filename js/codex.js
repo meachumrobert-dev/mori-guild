@@ -31,6 +31,7 @@ const PAGES={
   boar:{cat:'bestiary', sub:'beasts', name:'Boar', text:'A charging animal. It does not turn.', level:2},
   blackbear:{cat:'bestiary', sub:'beasts', name:'Black bear', text:'A cave bear, smaller than its dire kin.', level:2},
   direwolf:{cat:'bestiary', sub:'beasts', name:'Dire wolf', text:'A wolf the size of a pony.', level:3},
+  winterwolf:{cat:'bestiary', sub:'beasts', name:'Winter wolf', text:'A frost-white wolf. Its breath is cold.', level:5},
   owlbear:{cat:'bestiary', sub:'beasts', name:'Owlbear', text:'Beak, claws, and no interest in talk.', level:4},
   stirge:{cat:'bestiary', sub:'beasts', name:'Stirge', text:'A flying pest that drinks blood.', level:1},
   spider:{cat:'bestiary', sub:'beasts', name:'Monstrous spider', text:'Webs and a venomous bite.', level:2},

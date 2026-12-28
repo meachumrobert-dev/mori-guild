@@ -261,7 +261,7 @@ function planSettlement(ctx){
       const a0=Math.atan2(q.z-civic.z, q.x-civic.x), a1=Math.atan2(n.z-civic.z, n.x-civic.x);
       let sweep=a1-a0; if(sweep<=-Math.PI) sweep+=Math.PI*2; if(sweep>Math.PI) sweep-=Math.PI*2;
       if(Math.abs(sweep)<0.15||Math.abs(sweep)>2.2) continue;
-      paths.push.apply(paths, root.CURVES.segments(root.CURVES.arc(civic.x, civic.z, rad, a0, sweep, 4)));
+      paths.push.apply(paths, root.CURVES.segments(root.CURVES.arc(civic.x, civic.z, rad, a0, sweep, 14)));
     }
   }
   if(root.CURVES){ civic.shape='circle'; civic.r=city?8:5; }

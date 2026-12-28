@@ -53,7 +53,7 @@ function fence(scene, colliders){
 }
 
 function guildHall(scene){
-  const g=new T.Group(); g.position.set(STATIONS.hall.x,0,STATIONS.hall.z); scene.add(g);
+  const g=new T.Group(); g.position.set(STATIONS.hall.x,0,STATIONS.hall.z); scene.add(g); g.name='guildHall';
   const stone=TX('stone_block','#8d8a83',1.6), wood=TX('wood_planks','#6a4628',1.5), roof=TX('roof_shingle','#3d5a3a',1.6);
   const pitch=window.GROUNDED?GROUNDED.pitchFor('grass',0.4).rad:34*Math.PI/180;
   if(window.GROUNDED){
@@ -64,6 +64,7 @@ function guildHall(scene){
     mesh(new T.BoxGeometry(11,4,6),TX('plaster','#d8cfb8',2.5),0,2.5,0,g);
     const r=mesh(new T.CylinderGeometry(0.01,7.2,3,4,1),roof,0,6.0,0,g); r.rotation.y=Math.PI/4; r.scale.set(1.12,1,0.62);
   }
+  g.traverse(o=>{ if(o.isMesh&&o.material===roof) o.name='hallRoof'; });
   const s=new T.Mesh(new T.PlaneGeometry(4.4,0.9),new T.MeshBasicMaterial({map:signTex('ADVENTURE GUILD',512,104,'#2a1a0c','#facc15','#facc15')})); s.position.set(0,3.55,3.45); g.add(s);
   mesh(new T.CylinderGeometry(0.06,0.06,3,6),wood,5.2,g.userData.ridge||6,1,g); const f=mesh(new T.BoxGeometry(1.2,0.7,0.04),M('#7dff8f',{e:'#2a8a3a',ei:0.6}),5.8,(g.userData.ridge||6)+1,1,g); f.castShadow=false;
   return g;

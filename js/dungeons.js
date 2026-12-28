@@ -32,6 +32,12 @@ const THEMES=[
     boss:'fireelem'}
 ];
 function pick(seed){ return THEMES[hash(String(seed))%THEMES.length].id; }
+const BIOME_THEME={desert:'furnace', beach:'sewers', swamp:'sewers', snow:'caves', tundra:'caves', mountain:'caves', taiga:'caves', forest:'ruins', jungle:'warren', grass:'crypt', savanna:'warren', steppe:'warren'};
+function pickBiome(seed, biome){
+  const base=BIOME_THEME[biome]||pick(seed);
+  const alt=THEMES[hash(String(seed)+'|alt')%THEMES.length].id;
+  return hash(String(seed)+'|mix')%5===0?alt:base;
+}
 function roomName(theme, i, roomN){
   const names=(theme&&theme.rooms)||['Room'];
   if(roomN<=1) return names[names.length-1];
@@ -165,6 +171,6 @@ function walkable(plan){
   const camps=plan.camps.every(c=>seen[c[1]]&&seen[c[1]][c[0]]);
   return rooms&&camps;
 }
-root.DUNGEONS={THEMES, pick, themeById, plan, rollRun, roster, legacyRoster, resumeEncounters, stampRoster, walkable, hash, roomName, trashBands};
+root.DUNGEONS={THEMES, pick, pickBiome, themeById, plan, rollRun, roster, legacyRoster, resumeEncounters, stampRoster, walkable, hash, roomName, trashBands};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.DUNGEONS;
 })(typeof window!=='undefined'?window:globalThis);

@@ -64,6 +64,10 @@ function migrate(save, raw){
   if(!save.alchemy||typeof save.alchemy!=='object'||Array.isArray(save.alchemy)) save.alchemy={known:{}, gather:0, mix:0};
   if(!save.alchemy.known||typeof save.alchemy.known!=='object') save.alchemy.known={};
   if(!save.roads||typeof save.roads!=='object') save.roads={bridge:null};
+  if(!save.spentHives||typeof save.spentHives!=='object') save.spentHives={};
+  if(!save.towns||typeof save.towns!=='object') save.towns={};
+  if(!save.flagship||typeof save.flagship!=='object') save.flagship={paint:'seed', roll:0, samples:[]};
+  if(save.idleBuild&&save.idleBuild.finishedTold==null) save.idleBuild.finishedTold=false;
   oneCloak(save.inv);
   (save.inv||[]).forEach(it=>{ if(!it) return; const f=it.fx||{}; if(/cure light wounds/i.test(it.name||'')&&f.regen&&!f.heal){ it.fx={heal:'1d8+1'}; it.value=50; it.kind='potion'; it.cat=it.cat||'Potion'; } });
   if(!save.mode) save.mode='classic';

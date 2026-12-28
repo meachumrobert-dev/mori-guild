@@ -318,6 +318,8 @@ function mk(g,m,x,y,z,parent){ if(MTon) MT.fit(g,m); const o=new T.Mesh(g,m); o.
 function nearestRoad(x,z){ let best=null; for(const s of F.roads){ const x1=s[0],z1=s[1],x2=s[2],z2=s[3]; const vx=x2-x1, vz=z2-z1, L2=vx*vx+vz*vz||1; let t=((x-x1)*vx+(z-z1)*vz)/L2; t=Math.max(0,Math.min(1,t));
     const px=x1+vx*t, pz=z1+vz*t, d=Math.hypot(x-px,z-pz), L=Math.sqrt(L2)||1; if(!best||d<best.d) best={d,px,pz,tx:vx/L,tz:vz/L}; } return best; }
 function frameHouse(plot, biome, thatch){ const h=heightAt(plot.x,plot.z); const g=new T.Group(); g.position.set(plot.x,h,plot.z); g.rotation.y=plot.yaw||0; siteRoot.add(g);
+  const depth=window.TOWNBASE?TOWNBASE.foundationDepth(heightAt, plot):0.7;
+  mk(new T.BoxGeometry((plot.w||4)+0.5, depth, (plot.d||3.4)+0.5), TX('stone_block','#7a766c',1.2), 0, -depth/2+0.05, 0, g);
   const rnd=P.rngFor(P.seed,'hue',F.id,Math.round(plot.x),Math.round(plot.z));
   const WL=MTon?MT.list('buildings.walls',['#cdb48a']):['#cdb48a','#b9a07a','#d8cfbf','#a78462','#e2d6b8'];
   const RL=thatch?['#c2a15a','#a8843a','#d8c27a']: (MTon?MT.list('buildings.roofs',['#8a3b26']):['#8a3b26','#5a4a3a','#3d5a6b','#6b3a5a','#7a6a2a']);
@@ -352,7 +354,7 @@ function layRoadWorks(id, A){
   F.bridges=[]; F.curve=[];
   const placed=[];
   F.roads.slice(0,3).forEach((seg,i)=>{
-    const built=ROADS.build([seg], heightAt, {seaY:F.seaY, step:32, sway:26, cap:12, gap:6, tech:F.stage>=4?2:0, roadSeed:roadSeed+'|'+id+'|'+i, bridgeSeed:bridgeSeed+'|'+id+'|'+i, id:()=>'road-'+id+'-'+i});
+    const built=ROADS.build([seg], heightAt, {seaY:F.seaY, step:14, sway:10, cap:28, gap:6, smooth:true, tech:F.stage>=4?2:0, roadSeed:roadSeed+'|'+id+'|'+i, bridgeSeed:bridgeSeed+'|'+id+'|'+i, id:()=>'road-'+id+'-'+i});
     built.meshes.forEach(spec=>{
       if(spec.kind==='ribbon'){
         const rib=roadRibbon(spec); if(rib){ rib.userData.road=spec.id; siteRoot.add(rib); placed.push(spec); }
@@ -377,7 +379,7 @@ function layRoadWorks(id, A){
     const trees=[];
     for(let ix=-1;ix<=1;ix++) for(let iz=-1;iz<=1;iz++) treeList(Math.floor(A.x/CH)+ix, Math.floor(A.z/CH)+iz).list.forEach(row=>{ if(row[3]==='ironwood') trees.push({x:row[0], z:row[1], species:'ironwood'}); });
     const hive=RECIPES.hive(P.seed, id, trees);
-    if(hive){ mk(new T.BoxGeometry(0.8,0.6,0.8), M('#e2b84a'), hive.x, heightAt(hive.x,hive.z)+1.2, hive.z); F.targets.push({x:hive.x, z:hive.z, r:2.4, label:'🐝 '+hive.name, kind:'hive', rid:'royal_honey'}); }
+    if(hive){ const spent=opt.spentHive&&opt.spentHive(id, hive.x, hive.z); mk(new T.BoxGeometry(0.8,0.6,0.8), M(spent?'#8a7a4a':'#e2b84a'), hive.x, heightAt(hive.x,hive.z)+1.2, hive.z); F.targets.push({x:hive.x, z:hive.z, r:2.4, label:spent?'🐝 Spent hive':'🐝 '+hive.name, kind:spent?'spent':'hive', rid:'royal_honey'}); }
   }
 }
 function roadRibbon(spec){
@@ -389,6 +391,23 @@ function roadRibbon(spec){
   g.setIndex(spec.idx);
   const mat=new T.MeshLambertMaterial({vertexColors:true, side:T.FrontSide, depthWrite:true, transparent:false, polygonOffset:true, polygonOffsetFactor:spec.material.polygonOffsetFactor, polygonOffsetUnits:spec.material.polygonOffsetUnits});
   const mesh=new T.Mesh(g, mat); mesh.name='roadRibbon'; mesh.userData.terrain=true; mesh.userData.road=spec.id; mesh.receiveShadow=true; return mesh;
+}
+function placeDock(x,z){
+  const y=Math.max(heightAt(x,z), (F.seaY||0)+0.35);
+  const g=new T.Group(); g.position.set(x,y,z); g.name='dock'; siteRoot.add(g);
+  mk(new T.BoxGeometry(8,0.28,2.4), TX('wood_planks','#6a4a2a',1.4), 0, 0.2, 0, g);
+  [[-3.4,-0.9],[3.4,-0.9],[-3.4,0.9],[3.4,0.9]].forEach(([px,pz])=>mk(new T.CylinderGeometry(0.12,0.14,1.6,6), TX('wood_planks','#4a3020',1), px, -0.5, pz, g));
+  mk(new T.BoxGeometry(0.2,1.4,0.2), M('#3a3a3a'), 3.6, 0.9, 0, g);
+  g.userData.card={cell:4, w:8, h:2, tint:'#6a4a2a', role:'dock'};
+}
+function placeYard(x,z){
+  const y=Math.max(heightAt(x,z), (F.seaY||0)+0.4);
+  const g=new T.Group(); g.position.set(x,y,z); g.name='shipyard'; siteRoot.add(g);
+  mk(new T.BoxGeometry(7,0.22,5), TX('wood_planks','#5a3d28',1.3), 0, 0.15, 0, g);
+  mk(new T.BoxGeometry(4.2,0.5,1.4), TX('wood_planks','#3a2a1a',1.2), 0, 0.55, 0, g);
+  mk(new T.BoxGeometry(0.2,2.4,0.2), M('#3a3a3a'), -1.6, 1.4, 0, g);
+  mk(new T.BoxGeometry(2.2,0.08,1.4), M('#d8c27a'), -0.4, 2.2, 0, g);
+  g.userData.card={cell:4, w:7, h:3, tint:'#5a3d28', role:'yard'};
 }
 function placeBridge(b){
   const spec=ROADS.bridgeGeom({span:b.span, width:(ROADS.HALF||1.45)*2, tech:b.tech|0, style:b.style, bays:b.bays});
@@ -437,9 +456,9 @@ function buildSite(){
     const nm=P.regionName(id).replace(/^The /,'').split(' ')[0]+' Barrow'; const lv=Math.min(9,1+Math.round(P.angle(P.regionCenter(id),P.regionCenter(opt.guildId()))*4));
     if(!F.colliders.boxes) F.colliders.boxes=[];
     F.colliders.boxes.push({x:bx, z:bz-1.2, hw:5.5, hd:4.2, yaw:0, name:'barrow'}); F.targets.push({x:bx,z:bz+8,r:3.4,label:'🕳 Enter the '+nm+' (danger +'+lv+')',kind:'dungeon',name:nm,lvl:lv}); F.barrow={x:bx,z:bz+9}; }
-  if(st>=2&&!F.guild&&window.THREAT){ const over=THREAT.overtier(P.seed, id, {tier:Math.min(4, st)}); if(over){ const ox=A.x+70, oz=A.z-60; F.flats.push({x:ox,z:oz,r0:6,r1:14,h:rawH(ox,oz).h});
+  if(st>=2&&!F.guild&&window.THREAT){ const over=THREAT.overtier(P.seed, id, {tier:Math.min(4, st), biome:inf.biome, name:P.regionName(id)}); if(over){ const ox=A.x+70, oz=A.z-60; F.flats.push({x:ox,z:oz,r0:6,r1:14,h:rawH(ox,oz).h});
     const g=new T.Group(); g.position.set(ox,heightAt(ox,oz),oz); siteRoot.add(g); mk(new T.SphereGeometry(5,10,6,0,Math.PI*2,0,Math.PI/2),M('#4a1830'),0,-0.6,0,g).scale.y=0.5;
-    F.targets.push({x:ox,z:oz+6,r:3.2,label:'🕳 Close the over-tier rift (danger +'+(over.level)+')',kind:'dungeon',name:over.name,lvl:over.level,over:true,prio:100}); F.overtier=over; } }
+    F.targets.push({x:ox,z:oz+6,r:4.4,label:'🕳 Close the '+over.name+' (danger +'+(over.level)+')',kind:'dungeon',name:over.name,lvl:over.level,over:true,prio:100}); F.overtier=over; F.riftGate=Math.atan2(oz-A.z, ox-A.x); } }
   // villages: plots, a haul path, and a field sited by a water probe — not a flow model
   const mains=F.roads.slice();
   if(st>=3&&window.GROUNDED){
@@ -452,6 +471,7 @@ function buildSite(){
   F.settlement={form:plan.form, civic:{x:plan.civic.x,z:plan.civic.z}, farms:plan.farms, plots:plots.length, reserved:Math.max(0,(plan.plots||[]).length-plots.length), phase:phase, districts:{core:'houses', roads:'planned', expansion:phase>=2?'open':'reserved'}, culture:prof.culture, race:prof.race, arts:prof.arts, beast:prof.beast, reach:reach, crest:prof.crest};
     plan.paths.forEach(p=>{ const mx=(p[0]+p[2])/2, mz=(p[1]+p[3])/2; if(Math.hypot(p[2]-p[0],p[3]-p[1])<6) return; if(Math.hypot(mx-A.x,mz-A.z)>core+14) return; F.roads.push(p); });
     if(Math.hypot(plan.civic.x-A.x,plan.civic.z-A.z)>4) F.flats.push({x:plan.civic.x,z:plan.civic.z,r0:8,r1:14,h:baseHeightAt(plan.civic.x,plan.civic.z)});
+    F.housePlots=plots.slice();
     plots.forEach(p=>frameHouse(p, inf.biome, prof.thatch));
     if(window.HOUSES){
       const lanes=(plan.paths||[]).filter(p=>Math.hypot(p[2]-p[0],p[3]-p[1])<80);
@@ -476,17 +496,36 @@ function buildSite(){
     plan.farms.forEach(f=>F.targets.push({x:f.x,z:f.z,r:3.2,label:'🌾 '+f.crop+' · water probe '+f.waterM+' m · haul '+f.haul+' m',kind:'farm'}));
   }
   const lanes=F.roads.slice(mains.length);
-  if(lanes.length&&window.ROADS){ const built=ROADS.build(lanes, heightAt, {step:18, cap:14, sway:8, gap:100, seaY:F.seaY, roadSeed:roadSeed+'|lane|'+id, bridgeSeed:bridgeSeed+'|lane|'+id, id:(s,i)=>'lane-'+id+'-'+i});
-    built.meshes.forEach(spec=>{ if(spec.kind==='ribbon'){ const rib=roadRibbon(spec); if(rib) siteRoot.add(rib); } }); }
+  if(lanes.length&&window.ROADS){
+    const plotsNow=(F.settlement&&F.housePlots)||[];
+    let laneSegs=lanes;
+    if(window.TOWNBASE){
+      const lines=TOWNBASE.stitch(lanes).map(pts=>{
+        let sm=TOWNBASE.smoothPolyline(pts, 2);
+        sm=TOWNBASE.avoidPlots(sm, plotsNow, 2.8);
+        return sm;
+      });
+      laneSegs=[];
+      lines.forEach(pts=>{ for(let i=1;i<pts.length;i++) laneSegs.push([pts[i-1].x, pts[i-1].z, pts[i].x, pts[i].z]); });
+    }
+    const built=ROADS.build(laneSegs, heightAt, {step:8, cap:36, sway:3, gap:100, smooth:true, plots:plotsNow, seaY:F.seaY, roadSeed:roadSeed+'|lane|'+id, bridgeSeed:bridgeSeed+'|lane|'+id, id:(s,i)=>'lane-'+id+'-'+i});
+    built.meshes.forEach(spec=>{ if(spec.kind==='ribbon'){ const rib=roadRibbon(spec); if(rib) siteRoot.add(rib); } });
+    F.roadEnds=window.TOWNBASE?TOWNBASE.seededLayout(P.seed, id, A, F.roads):null;
+  }
   // city-state
-  if(st>=4){ const cs=P.cityState(id,opt.guildId()); const stone=TX('stone_castle','#9a958a',3), dark=TX('stone_castle','#6e6a62',3); const h0=heightAt(A.x,A.z); const RW=72, segs=28;
+  if(st>=4){ const cs=P.cityState(id,opt.guildId()); const stone=TX('stone_castle','#9a958a',3), dark=TX('stone_castle','#6e6a62',3); const floor=window.TOWNBASE?TOWNBASE.townFloor(heightAt(A.x,A.z), F.highTide):heightAt(A.x,A.z); const h0=Math.max(heightAt(A.x,A.z), floor); const RW=72, segs=28;
     const gates=F.roads.map(r=>Math.atan2(r[3]-r[1],r[2]-r[0]));
-    for(let i=0;i<segs;i++){ const a0=i/segs*Math.PI*2, a1=(i+1)/segs*Math.PI*2, am=(a0+a1)/2; if(gates.some(g=>Math.abs(Math.atan2(Math.sin(am-g),Math.cos(am-g)))<0.12)) continue;
+    if(F.riftGate!=null) gates.push(F.riftGate);
+    if(F.barrow) gates.push(Math.atan2(F.barrow.z-A.z, F.barrow.x-A.x));
+    for(let i=0;i<segs;i++){ const a0=i/segs*Math.PI*2, a1=(i+1)/segs*Math.PI*2, am=(a0+a1)/2; if(gates.some(g=>Math.abs(Math.atan2(Math.sin(am-g),Math.cos(am-g)))<0.16)) continue;
       const x0=A.x+Math.cos(a0)*RW, z0=A.z+Math.sin(a0)*RW, x1=A.x+Math.cos(a1)*RW, z1=A.z+Math.sin(a1)*RW; const L=Math.hypot(x1-x0,z1-z0); const mx=(x0+x1)/2, mz=(z0+z1)/2;
-      const w=mk(new T.BoxGeometry(L+0.6,6,1.6),stone,mx,heightAt(mx,mz)+2.6,mz); w.rotation.y=-Math.atan2(z1-z0,x1-x0); F.colliders.segs.push([x0,z0,x1,z1]);
-      if(i%4===0){ mk(new T.CylinderGeometry(2.2,2.5,9,8),dark,x0,heightAt(x0,z0)+4,z0); mk(new T.ConeGeometry(2.8,3,8),M(cs.banner[0]),x0,heightAt(x0,z0)+10,z0); } }
+      const wy=Math.max(heightAt(mx,mz), F.highTide!=null?F.highTide+1.2:heightAt(mx,mz));
+      mk(new T.BoxGeometry(L+0.8,1.1,2.1), dark, mx, wy+0.2, mz).rotation.y=-Math.atan2(z1-z0,x1-x0);
+      const w=mk(new T.BoxGeometry(L+0.6,6,1.6),stone,mx,wy+3.1,mz); w.rotation.y=-Math.atan2(z1-z0,x1-x0); w.name='cityWall'; F.colliders.segs.push([x0,z0,x1,z1]);
+      if(i%4===0){ mk(new T.CylinderGeometry(2.2,2.5,9,8),dark,x0,Math.max(heightAt(x0,z0), wy)+4.5,z0); mk(new T.ConeGeometry(2.8,3,8),M(cs.banner[0]),x0,Math.max(heightAt(x0,z0), wy)+10.5,z0); } }
     // keep
     const kp=new T.Group(); kp.position.set(A.x,h0,A.z-10); siteRoot.add(kp); kp.userData.card={cell:cs.gov==='clan'?7:5, w:20, h:21, big:true}; F.keep=kp;
+    mk(new T.BoxGeometry(16,1.2,14), dark, 0, 0.2, 0, kp);
     mk(new T.BoxGeometry(14,12,12),stone,0,6,0,kp); [[-7,-6],[7,-6],[-7,6],[7,6]].forEach(([x,z])=>{ mk(new T.CylinderGeometry(2,2.2,16,8),dark,x,8,z,kp); mk(new T.ConeGeometry(2.7,4,8),M(cs.banner[0]),x,18,z,kp); });
     mk(new T.BoxGeometry(3,5,0.4),TX('wood_planks','#3a2a1a',1.5),0,2.5,6.1,kp);
     const bm=new T.MeshLambertMaterial({map:bannerTex(cs), side:T.DoubleSide}); [[-4.2],[4.2]].forEach(([x])=>{ const b=mk(new T.PlaneGeometry(2.6,4.2),bm,x,8,6.15,kp); });
@@ -503,22 +542,32 @@ function buildSite(){
 function setFrame(id, guild){
   F.siteError=null;
   clearChunks(); tlCache.clear(); while(siteRoot.children.length){ const o=siteRoot.children.pop(); o.traverse(q=>{ if(q.geometry) q.geometry.dispose(); }); }
-  F.id=id; F.guild=!!guild; F.info=P.regionInfo(id); F.stage=stageOf(id); F.roads=[]; F.curve=[]; F.bridges=[]; F.gradeLines=[]; F.flats=[]; F.targets=[]; F.colliders={segs:[],circles:[],boxes:[]}; F.city=null; F.barrow=null; F.flag=null; F.waystone=null; F.keep=null; F.clan=null; F.settlement=null;
+  F.id=id; F.guild=!!guild; F.info=P.regionInfo(id); F.stage=stageOf(id); F.roads=[]; F.curve=[]; F.bridges=[]; F.gradeLines=[]; F.flats=[]; F.targets=[]; F.colliders={segs:[],circles:[],boxes:[]}; F.city=null; F.barrow=null; F.flag=null; F.waystone=null; F.keep=null; F.clan=null; F.settlement=null; F.overtier=null; F.highTide=null; F.roadEnds=null; F.housePlots=null; F.riftGate=null;
   const O=P.regionCenter(id); F.O=O; let E=P.cross([0,1,0],O); if(Math.hypot(...E)<1e-3) E=[1,0,0]; E=P.norm(E); F.E=E; F.Nn=P.cross(O,E);
   F.e0=F.stage>0?P.elevation(O[0],O[1],O[2]):0; F.d0=0; F.d0=F.stage>0?(rawH(0,0).h):0;
-  const inf=F.info; const coastal=!guild&&F.stage>0&&(inf.biome==='beach'||/coast/i.test(inf.name||''));
-  F.seaY=(F.stage>0&&F.e0<400)?-F.e0:null;
-  if(coastal){ const shore=rawH(30,0).h; F.seaY=shore+0.4; }
+  const inf=F.info; const coastal=!guild&&F.stage>0&&(window.GRAVITY?GRAVITY.coastal(inf, F.e0):(inf.biome==='beach'||/coast/i.test(inf.name||'')));
+  if(window.GRAVITY){
+    const sea=GRAVITY.settle({info:inf, stage:F.stage, e0:F.e0, d0:F.d0, dir:F.O, clock:opt.clock?opt.clock():40, seed:P.seed, guild:!!guild, shoreHint:coastal?rawH(30,0).h:null, floorHint:rawH(0,0).h});
+    F.seaY=sea.seaY; F.highTide=sea.highTide; F.wobble=sea.wobble;
+  } else {
+    F.seaY=(F.stage>0&&F.e0<400)?-F.e0:null;
+    if(coastal){ const shore=rawH(30,0).h; F.seaY=shore-1.6; F.highTide=F.seaY+0.7; }
+  }
   TFD=(opt.tf&&F.stage>0)?opt.tf.bind(id):(opt.tf&&opt.tf.bind(-1),null);
   F.A=guild?{x:170,z:140}:{x:0,z:0}; F.L=guild?{x:0,z:8}:{x:0,z:F.stage>=4?55:F.stage>=3?50:26};
   if(coastal){ try{ const land=findLand(F.A.x, F.A.z); F.A.x=land.x; F.A.z=land.z; const landL=findLand(F.L.x, F.L.z); F.L.x=landL.x; F.L.z=landL.z; }catch(err){ F.siteError=String(err&&err.message||err); } }
-  if(F.stage>0&&inf.isLand&&F.stage>=3) F.flats.push({x:F.A.x,z:F.A.z,r0:F.stage>=4?20:10,r1:F.stage>=4?36:18,h:rawH(F.A.x,F.A.z).h});
-  if(!guild&&F.stage>0) F.flats.push({x:F.L.x,z:F.L.z,r0:6,r1:20,h:rawH(F.L.x,F.L.z).h});
+  if(F.stage>0&&inf.isLand&&F.stage>=3){ const floor=window.TOWNBASE?TOWNBASE.townFloor(rawH(F.A.x,F.A.z).h, F.highTide):rawH(F.A.x,F.A.z).h; F.flats.push({x:F.A.x,z:F.A.z,r0:F.stage>=4?28:10,r1:F.stage>=4?62:18,h:floor}); }
+  if(F.seaY!=null&&inf.isLand&&F.stage>=3){ const floor=rawH(F.A.x,F.A.z).h; if(floor<F.seaY+1.35){ F.seaY=floor-1.8; F.highTide=F.seaY+0.45; } }
+  if(!guild&&F.stage>0){ const floor=window.TOWNBASE?TOWNBASE.townFloor(Math.max(rawH(F.L.x,F.L.z).h, rawH(F.A.x,F.A.z).h), F.highTide):rawH(F.L.x,F.L.z).h; F.flats.push({x:F.L.x,z:F.L.z,r0:10,r1:28,h:floor}); }
   if(water){ root.remove(water); water=null; }
   if(F.seaY!=null){ water=new T.Mesh(new T.PlaneGeometry(1600,1600),new T.MeshLambertMaterial({color:'#2a6db5',transparent:true,opacity:0.82})); water.rotation.x=-Math.PI/2; water.position.y=F.seaY; water.userData.sw=true; root.add(water); }
   try{ buildSite(); }catch(err){ F.siteError=String(err&&err.message||err); }
-  if(F.seaY!=null&&!F.guild){ F.targets.push({x:22,z:8,r:4,label:'⚓ Dock',kind:'dock'}); F.targets.push({x:28,z:12,r:4,label:'🚢 Shipyard',kind:'yard'});
-    if(window.CURVES){ F.shore=CURVES.shore(0,0,46,5,6,30); for(let i=1;i<F.shore.length;i++){ const a=F.shore[i-1], p=F.shore[i]; const mx=(a.x+p.x)/2, mz=(a.z+p.z)/2, sl=Math.hypot(p.x-a.x,p.z-a.z)||0.2; const sand=mk(new T.BoxGeometry(sl,0.16,1.6), TX('sand','#e6d7a4',2), mx, F.seaY+0.06, mz); sand.rotation.y=-Math.atan2(p.z-a.z,p.x-a.x); } } }
+  if(F.seaY!=null&&!F.guild){
+    const shore=window.GRAVITY?GRAVITY.shorePoint(heightAt, F.seaY, F.A):{x:22,z:8};
+    const dock={x:shore.x, z:shore.z}, yard={x:shore.x+6, z:shore.z+4};
+    placeDock(dock.x, dock.z); placeYard(yard.x, yard.z);
+    F.targets.push({x:dock.x,z:dock.z,r:4.2,label:'⚓ Dock',kind:'dock'}); F.targets.push({x:yard.x,z:yard.z,r:4.2,label:'🚢 Shipyard',kind:'yard'});
+    if(window.CURVES){ F.shore=CURVES.shore(shore.x,shore.z,18,5,3,30); for(let i=1;i<F.shore.length;i++){ const a=F.shore[i-1], p=F.shore[i]; const mx=(a.x+p.x)/2, mz=(a.z+p.z)/2, sl=Math.hypot(p.x-a.x,p.z-a.z)||0.2; const sand=mk(new T.BoxGeometry(sl,0.16,1.6), TX('sand','#e6d7a4',2), mx, F.seaY+0.06, mz); sand.rotation.y=-Math.atan2(p.z-a.z,p.x-a.x); } } }
   lastPC=null; }
 function landing(){ const L=F.L; return {x:L.x, z:L.z}; }
 

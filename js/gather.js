@@ -72,7 +72,8 @@ const PARTS={ direrat:[['rat_hide',1,2],['rat_incisor',0,1]], wolf:[['wolf_pelt'
   ghoul:[['grave_bone',1,2],['bone_shards',1,2]], wight:[['grave_bone',1,2],['grave_dust',0,1]], shadow:[['shadow_essence',1,1],['grave_dust',1,1]],
   mummy:[['grave_dust',1,2],['bone',1,1]], wraith:[['shadow_essence',1,2],['grave_dust',1,1]],
   boar:[['boar_hide',1,2]], blackbear:[['bear_hide',1,1],['bone',0,1]], direwolf:[['wolf_pelt',1,2],['wolf_fang',1,2]],
-  owlbear:[['owlbear_pelt',1,1],['bone',1,1],['giant_hide',0,1]], stirge:[['stirge_proboscis',1,1]], spider:[['spider_silk',1,2],['beetle_chitin',0,1]],
+  owlbear:[['owlbear_pelt',1,1],['bone',1,1],['giant_hide',0,1]], stirge:[['stirge_proboscis',1,1]], spider:[['spider_silk',1,2]],
+  winterwolf:[['wolf_pelt',1,2],['wolf_fang',1,2]],
   shambler:[['deadfall',1,2],['willow_bark',0,1]], tendriculos:[['deadfall',2,3],['darkwood_log',0,1]],
   goblin:[['goblin_ear',1,1],['rat_hide',0,1]], hobgoblin:[['goblin_ear',1,2],['wolf_fang',0,1]], bugbear:[['bear_hide',1,1],['bone',0,1]],
   worg:[['worg_fang',1,2],['wolf_pelt',1,1]], hobcaptain:[['goblin_ear',1,2],['worg_fang',0,1]],
@@ -252,6 +253,14 @@ function updateCrit(dt){ const p=X.player.pos; for(const c of crit){ if(!c.alive
 /* ---------- carcasses + skinning ---------- */
 function addCarcass(mob,inDun){ const g=mob.g; g.visible=true; g.rotation.z=1.45; g.position.y=(inDun?0:X.SW.heightAt(mob.x,mob.z))+mob.m.size*0.35; const c={x:mob.x, z:mob.z, mob, g, t:0, life:(X.S().buffs&&X.S().buffs.repose>0?960:240), inDun:!!inDun, skinned:false};
   carc.push(c); if(mob.critter){ G().dep[mob.key]=G().t+300; } TS.warm('tool:knife',true); return c; }
+function harvestVerb(m){
+  const t=m&&m.type, k=m&&(m.kind||'');
+  if(t==='undead'||/skeleton|zombie|ghoul|wight|mummy|wraith|shadow/.test(k)) return 'Gather bones from the ';
+  if(t==='vermin'||/spider|beetle|centipede|stirge/.test(k)) return 'Collect parts from the ';
+  if(t==='plant'||/shambler|tendriculos/.test(k)) return 'Harvest the ';
+  if(t==='ooze') return 'Scoop the ';
+  return 'Skin the ';
+}
 function skinLine(names){ const list=(names||[]).filter(Boolean); return list.length?' · 🔪 Skin the carcass (E): '+list.join(', '):''; }
 function partsFor(m){ const base=PARTS[m.kind]||PARTS['_'+m.type]||PARTS._animal; const out=base.map(([id,a,b])=>[id,a+Math.floor(Math.random()*(b-a+1))]);
   if(m.tmpl&&TPL_PART[m.tmpl]) out.push([TPL_PART[m.tmpl],1]); if(m.boss) out.forEach(o=>o[1]+=1); return out.filter(o=>o[1]>0); }
@@ -333,7 +342,7 @@ function targets(){ const out=[]; if(!X||X.mode()==='globe') return out; const p
   if(X.mode()==='world') nodes.concat(extraTrees()).forEach(n=>{ const d=Math.abs(n.x-p.x)+Math.abs(n.z-p.z); if(d>6) return; const r=R[n.rid], sk=SKILL_OF[n.type], lv=skillLv(sk), rd=ready(n); if(!r||!rd) return;
     const verb={herb:'🌿 Pick',ore:'⛏ Mine',stone:'⛏ Quarry',wood:'🪓 Chop'}[n.type];
     out.push({x:n.x,z:n.z,r:2.4,gnode:n,label:!rd?'⏳ '+r.name+' (regrows in '+Math.ceil(G().dep[n.key]-G().t)+'s)':lv<n.req?'🔒 '+r.name+' — '+cap(sk)+' '+n.req+' (you '+lv+')':verb+' '+r.name+' · '+TIER[r.tier].n,act:()=>gather(n)}); });
-  carc.forEach(c=>{ if(c.skinned) return; if(Math.abs(c.x-p.x)+Math.abs(c.z-p.z)>6) return; if(c.inDun!==(X.mode()==='dungeon')) return; out.push({x:c.x,z:c.z,r:2.3,label:'🔪 Skin the '+c.mob.m.name+' (Skinning '+skillLv('skinning')+')',act:()=>skin(c)}); });
+  carc.forEach(c=>{ if(c.skinned) return; if(Math.abs(c.x-p.x)+Math.abs(c.z-p.z)>6) return; if(c.inDun!==(X.mode()==='dungeon')) return; const verb=harvestVerb(c.mob.m); out.push({x:c.x,z:c.z,r:2.0,kind:'carcass',label:'🔪 '+verb+c.mob.m.name+' (Skinning '+skillLv('skinning')+')',act:()=>skin(c)}); });
   return out; }
 /* ---------- Mori: where is stuff, gather runs ---------- */
 const DIRS=['north','north-east','east','south-east','south','south-west','west','north-west'];
@@ -435,7 +444,7 @@ function audit(){
 
 window.GATHERING={ R, TIER, REQ, RESPAWN, SKILLS, PARTS, CELL, HERBS, ORES:ORE_BIO, WOODS,
   init(o){ X=o; G(); buildMeshes(); registerWarm(); if(window.SEEDWORLD&&SEEDWORLD.setTreeGate) SEEDWORLD.setTreeGate(key=>{ const d=G().dep[key]; return !!(d>G().t); }); },
-  update, targets, gather, skin, addCarcass, clearDungeon, partsFor, skinLine, where, whereNamed, notePlace, reagentMention, biomesFor, pickHerb, planRun, suggest, count, stand, spendKey, clean, weight, bagHTML, sell, mill, iconURL, skillLv, level, xpFor, highlightFor, audit, consumers, sources,
+  update, targets, gather, skin, addCarcass, clearDungeon, partsFor, skinLine, harvestVerb, where, whereNamed, notePlace, reagentMention, biomesFor, pickHerb, planRun, suggest, count, stand, spendKey, clean, weight, bagHTML, sell, mill, iconURL, skillLv, level, xpFor, highlightFor, audit, consumers, sources,
   spawnHostile(kind,x,z){ try{ const m=SRD.makeMonster(kind); const g=critMesh(m); g.position.set(x,X.SW.heightAt(x,z),z); g.name='raid_'+kind; g.userData.sw=true; X.scene.add(g);
       const c={key:'raid_'+Date.now()+'_'+Math.random().toString(36).slice(2,6), kind, m, g, x, z, hx:x, hz:z, alive:true, ag:true, cd:0.8, hit:0, wt:0, tx:x, tz:z, critter:true, room:-1, raid:true}; crit.push(c); return c; }catch(e){ return null; } },
   spendPlan,

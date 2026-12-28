@@ -80,7 +80,7 @@ function WD(){ if(!S.worlds) S.worlds={}; let w=S.worlds[S.seed]; if(!w){ w=S.wo
 const stageOf=id=>WD().reg[id]||0;
 const TF=TERRAFORM; // Phase 1: Mori terraforming — per-region compact deltas (heightmap delta grid + tree list), never meshes
 TF.init({key:()=>S.seed, load:id=>(WD().tf||{})[id], save:(id,rec)=>{ const w=WD(); (w.tf||(w.tf={}))[id]=rec; }});
-SW.init({scene, mobile:IS_TOUCH, v2height:V2H, stage:stageOf, explored:id=>!!WD().exp[id], guildId:()=>guildId, tf:TF, siteHook:(F,k)=>{ CLAN.siteHook(F,k); if(window.NPCS) NPCS.siteHook(F,k); }, houseCell:(x,z)=>CLAN.houseCell(x,z)});
+SW.init({scene, mobile:IS_TOUCH, v2height:V2H, stage:stageOf, explored:id=>!!WD().exp[id], guildId:()=>guildId, tf:TF, clock:()=>S.clock||40, spentHive:(id,x,z)=>!!(S.spentHives&&S.spentHives[id+':'+Math.round(x)+':'+Math.round(z)]), siteHook:(F,k)=>{ CLAN.siteHook(F,k); if(window.NPCS) NPCS.siteHook(F,k); }, houseCell:(x,z)=>CLAN.houseCell(x,z)});
 W.height=(x,z)=>SW.heightAt(x,z);
 /* ---------- Phase 1 performance governor: frame-time budget steps quality down (and back up) ---------- */
 const QS=new URLSearchParams(location.search);
@@ -257,7 +257,7 @@ S.structs.forEach(s=>{ if(PLOTS[s.plot]) placeStructure(s.type,s.plot,s.seed,tru
 function rangedWeapon(it){ return !!(it&&window.GEAR&&GEAR.weaponOf(it.name).ranged); }
 function shieldSpell(it){ const spells=it&&it.spells||[]; return /glimmercloak/i.test(it&&it.name||'')||spells.some(n=>/^shield$/i.test(n)); }
 function addItem(it){ if(!it) return it; if(window.LIFECYCLE) LIFECYCLE.prepare(it, S.nid); if(window.EFFECTS) EFFECTS.price(it); if(it.kind==='potion'&&window.SRD&&SRD.potion&&/cure light wounds/i.test(it.name||'')){ const p=SRD.potion('clw'); it.name=p.name; it.value=p.value; it.fx=Object.assign({}, p.fx); it.kind='potion'; }
-  it.id=it.id&&String(it.id).indexOf('i')===0?it.id:('i'+(S.nid++)); if(!S.inv) S.inv=[]; S.inv.push(it);
+  if(!it.id||String(it.id).indexOf('i')!==0||(S.inv||[]).some(x=>x&&x.id===it.id)) it.id='i'+(S.nid++); else if(S.nid<=+(String(it.id).slice(1)||0)) S.nid=+(String(it.id).slice(1))+1; if(!S.inv) S.inv=[]; S.inv.push(it);
   if(window.GEAR) it.slot=GEAR.slotOf(it);
   if(it.kind==='weapon'){ const bow=rangedWeapon(it); const cur=S.inv.find(x=>x.equipped&&x.kind==='weapon'&&x!==it&&rangedWeapon(x)===bow); if(!cur||itemScore(it)>itemScore(cur)){ if(cur) cur.equipped=false; it.equipped=true; } }
   else if(it.kind==='armor'||it.kind==='shield'){ const cur=S.inv.find(x=>x.equipped&&x.kind===it.kind&&x!==it); if(!cur||itemScore(it)>itemScore(cur)){ if(cur) cur.equipped=false; it.equipped=true; } }
@@ -281,6 +281,8 @@ function stats(){ let ac=10, atk=3, dmg=1, speed=0, arm=0, md=99, shd=0, defl=0,
   if(S.buffs&&S.buffs.cats>0) other+=1;
   if(S.buffs&&S.buffs.expeditious>0) speed+=0.3;
   if(S.buffs&&S.buffs.longstrider>0) speed+=0.1;
+  if(S.buffs&&S.buffs.jump>0) speed+=0.05;
+  if(S.buffs&&S.buffs.featherfall>0) speed+=0.02;
   if(S.buffs&&S.buffs.bless>0) atk+=1;
   if(S.buffs&&S.buffs.magicweapon>0) atk+=1;
   if(S.buffs&&S.buffs.truestrike>0) atk+=1;
@@ -444,7 +446,7 @@ function updateMori(dt){
   else if(!curJob){
     const ix=jobs.findIndex(j=>(j.kind!=='tf'&&j.kind!=='cleanse')||+String(j.what).split('|')[1]===curRegion()); // terraform jobs only run in the region they were queued for
     if(ix>=0){ try{ startJob(jobs.splice(ix,1)[0]); }catch(e){ dropBrokenJob(curJob, e); } }
-    else if(!suggestion){ suggestCd-=dt; if(suggestCd<=0) showSuggestion(); else if(m.path.length===0){ const ib=window.IDLEBUILD; const prefer=ib&&ib.enabled()&&!document.hidden&&(ib.catchLeft>0||(ib.pauseReason()==null&&ib.pickTarget()>=0)); if(!prefer) startJob({kind:'gather',what:'weeds',id:S.nid++,idle:true}); } }
+    else if(!suggestion){ suggestCd-=dt; if(suggestCd<=0) showSuggestion(); else if(m.path.length===0){ const ib=window.IDLEBUILD; const prefer=ib&&ib.enabled()&&!document.hidden&&(ib.catchLeft>0||(ib.pauseReason()==null&&ib.pickTarget()>=0)); if(!prefer&&atGuild()) startJob({kind:'gather',what:'weeds',id:S.nid++,idle:true}); } }
   }
   if(suggestion&&!S.blue){ suggT-=dt; if(suggT<=0) acceptSuggestion(); }
   if(m.path.length){ const tgt=m.path[0]; const dx=tgt.x-m.pos.x, dz=tgt.z-m.pos.z, d=Math.hypot(dx,dz); const st=m.speed*dt;
@@ -462,7 +464,7 @@ function updateMori(dt){
   HERO.animate(m.model, clockT, moving?1:(curJob&&curJob.phase==='work'?0.3:0));
   if(curJob&&curJob.phase==='work'&&curJob.kind!=='build') m.model.userData.hero.limbs.armR.rotation.x=-1.2+Math.sin(clockT*10)*0.5;
   // status line
-  let st; if(S.blue) st='OFF · blue room 💤 (tap Wake Mori)'; else if(curJob){ st=jobLabel(curJob)+(curJob.phase==='walk'?' — walking':curJob.phase==='wait'?' — waiting':' — working'); } else st='thinking about the town…';
+  let st; if(S.blue) st='OFF · blue room 💤 (tap Wake Mori)'; else if(!atGuild()&&(!curJob||curJob.idle||curJob.kind==='gather')){ st='travelling with you'; } else if(curJob){ st=jobLabel(curJob)+(curJob.phase==='walk'?' — walking':curJob.phase==='wait'?' — waiting':' — working'); } else st='thinking about the town…';
   $('moriStatus').textContent=st+(jobs.length?' · '+jobs.length+' queued':''); $('moriBar').style.width=(curJob&&curJob.phase==='work'?Math.min(100,curJob.t/curJob.dur*100):0)+'%';
   const mline=$('moriLine'); if(mline) mline.style.visibility=mode==='dungeon'?'hidden':'visible';
 }
@@ -563,7 +565,7 @@ function outpostShop(){
 let benchCfg=JSON.parse(JSON.stringify(CRAFT.PRESETS.strider)); benchCfg.enh=benchCfg.enh||0; benchCfg.name="Robert's Strider Armor";
 const CRAFT_DAY_SEC=3; // guild pace: 1 crafting day ≈ 3 s of game time
 function house(){ S.house=Object.assign({}, CRAFT.HOUSE_DEFAULT, S.house||{}); return S.house; }
-function crafterName(k){ if(k!=='you') return CRAFT.CRAFTERS[k].name; const c=allChars().find(x=>x.id===CH.sel); return 'You'+(c?' ('+c.name+(c.cls?', '+c.cls:'')+')':''); }
+function crafterName(k){ if(k!=='you') return CRAFT.CRAFTERS[k].name; const c=allChars().find(x=>x.id===CH.sel); let cls=c&&c.cls||''; if(c&&/tinker/i.test(c.name||'')&&/^wizard$/i.test(cls)) cls='Artificer'; return 'You'+(c?' ('+c.name+(cls?', '+cls:'')+')':''); }
 function crafterCL(k){ k=k||benchCfg.crafter||'mori'; return k==='you'?charLevel():CRAFT.CRAFTERS[k].cl; }
 /* v3.5 bench fix: default to the first recipe the chosen crafter can actually make; locked bases sort last with a clear reason */
 function baseLock(k,ccl){ const b=CRAFT.BASES[k], f=CRAFT.FEATS[b.feat]; return f&&ccl<f.cl?'needs '+f.name+' (caster level '+f.cl+'+); crafter is CL '+ccl:''; }
@@ -661,10 +663,11 @@ function useShieldCharge(it){ if(!it) return;
 function applyItemFx(it, dur){
   const f=(it&&it.fx)||{}; if(!S.buffs) S.buffs={};
   const spells=((it&&it.spells)||[]).join(' ').toLowerCase()+' '+String(it&&it.name||'').toLowerCase();
-  if(f.speed) S.buffs.expeditious=Math.max(S.buffs.expeditious||0, dur||120);
+  const haste=/haste/.test(spells);
+  if(f.speed&&!haste) S.buffs.expeditious=Math.max(S.buffs.expeditious||0, dur||120);
   if(/longstrider/.test(spells)) S.buffs.longstrider=Math.max(S.buffs.longstrider||0, dur||120);
   if(/cat.?s grace/.test(spells)||f.ac&&/cat/.test(spells)) S.buffs.cats=Math.max(S.buffs.cats||0, dur||120);
-  if(/haste/.test(spells)) S.buffs.haste=Math.max(S.buffs.haste||0, dur||60);
+  if(haste) S.buffs.haste=Math.max(S.buffs.haste||0, dur||60);
   if(/bull/.test(spells)) S.buffs.bulls=Math.max(S.buffs.bulls||0, dur||120);
   if(/barkskin/.test(spells)) S.buffs.barkskin=Math.max(S.buffs.barkskin||0, dur||120);
   if(/mage armor/.test(spells)) S.buffs.magearmor=Math.max(S.buffs.magearmor||0, dur||120);
@@ -672,6 +675,16 @@ function applyItemFx(it, dur){
   if(/magic weapon/.test(spells)) S.buffs.magicweapon=Math.max(S.buffs.magicweapon||0, dur||60);
   if(/true strike/.test(spells)) S.buffs.truestrike=Math.max(S.buffs.truestrike||0, dur||20);
   if(/shield of faith/.test(spells)) S.buffs.ac=Math.max(S.buffs.ac||0, dur||120);
+  if(/cure light/.test(spells)||f.heal){
+    const expr=typeof f.heal==='string'?f.heal:'1d8+1';
+    const n=window.SRD?SRD.dice(expr):5;
+    S.hp=Math.min(stats().maxHp, S.hp+n);
+    if(window.showRoll) showRoll(n, (it&&it.name||'Cure')+': healed '+expr+' = '+n, '');
+  }
+  if(/\blight\b/.test(spells)&&!/cure light/.test(spells)) S.buffs.light=Math.max(S.buffs.light||0, dur||600);
+  if(/darkvision/.test(spells)) S.buffs.darkvision=Math.max(S.buffs.darkvision||0, dur||600);
+  if(/\bjump\b/.test(spells)) S.buffs.jump=Math.max(S.buffs.jump||0, dur||60);
+  if(/feather.?fall/.test(spells)) S.buffs.featherfall=Math.max(S.buffs.featherfall||0, dur||60);
   if(f.atk&&!/bull|haste|bless|magic weapon|true strike/.test(spells)) S.buffs.atk=Math.max(S.buffs.atk||0, dur||120);
   if(f.ac&&!/barkskin|mage armor|shield/.test(spells)) S.buffs.ac=Math.max(S.buffs.ac||0, dur||120);
 }
@@ -803,6 +816,7 @@ function sendChat(raw){ let v=(raw!=null?String(raw):$('chatIn').value).trim(); 
   if(asking){ const known=ASK.answer(v); if(known){ addChat('mo', known); return; }
     if(/\bwhere\b/.test(s)&&window.NPCS){ const who=NPCS.DEFS.find(d=>s.indexOf(String(d.short||'').toLowerCase())>=0); if(who){ addChat('mo', (who.short||who.name)+' is the '+who.role+'. look in '+(window.QUESTS&&QUESTS.PLACE[who.home]||who.home)+'.'); return; } }
   }
+  if(window.KINDLING&&KINDLING.heard(v)){ const r=KINDLING.tryOpen(S, v); addChat('mo', r.ok?'kindling. the door under the star chart opens.':(r.line||'kindling. i know that word. the door under the star chart waits on three clears.')); if(r.ok) log(r.line); save(); return; }
   if(S.blue&&!/wake/.test(s)){ addChat('mo','zzz… (blue room. press Wake Mori.)'); return; }
   if(/wake/.test(s)){ wakeMori(); return; }
   let m;
@@ -917,7 +931,8 @@ function renderPersona(){ const p=playerPersona(); const c=allChars().find(x=>x.
     '<div style="margin-top:6px">'+(p.bio||'<i>No bio yet — set one in HeroLock.</i>')+'</div>'+
     '<div class="small" style="margin-top:8px">NPCs at Acquaintance+ will reference this card. Delroth stays locked canon — you are not Delroth.</div></div>'+
     '<div class="sec">Edit in HeroLock</div><div class="row"><button class="pri" id="persOpenCr">🧬 Open HeroLock</button></div>'+
-    '<div class="small">Background and bio fields are on the character sheet (right panel).</div>';
+    '<div class="small">Background and bio fields are on the character sheet (right panel).</div>'+
+    (window.PERSONA_ENGINE&&S.personaLive?('<div class="sec">Live persona</div><div class="small">Stage '+PERSONA_ENGINE.card(S.personaLive).stage+' · state '+S.personaLive.state+' · tempo '+Math.round(S.personaLive.tempo)+' · warmth '+Math.round(S.personaLive.warmth)+' · depth '+Math.round(S.personaLive.depth)+'<br>'+(S.personaLive.line||'')+'</div>'):'');
   const b=$('persOpenCr'); if(b) b.onclick=()=>{ togglePanel('personaP'); openCreator(); }; }
 
 const VOICE={ ok:!!(window.SpeechRecognition||window.webkitSpeechRecognition), rec:null, on:false, wake:false, last:'', err:'' };
@@ -996,6 +1011,7 @@ function togglePanel(id){ if(id!=='seedP') closeGlobe(); const p=$(id); const ne
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ if(b.dataset.close==='bagP') releaseBag(); $(b.dataset.close).classList.remove('open'); if(b.dataset.close==='talkP') endNpc(true); });
 $('bJobs').onclick=()=>togglePanel('jobsP'); $('bBag').onclick=()=>togglePanel('bagP'); $('bTalk').onclick=()=>{ if($('talkP').classList.contains('open')&&!chatNpc){ togglePanel('talkP'); return; } openMoriChat(); }; $('bQuests').onclick=()=>togglePanel('questP'); $('bLore').onclick=()=>togglePanel('loreP'); $('bMem').onclick=()=>togglePanel('memP'); $('bPersona').onclick=()=>togglePanel('personaP'); $('bBeat').onclick=()=>togglePanel('beatP');
 if($('bElder')) $('bElder').onclick=()=>openVillage('elderP');
+if($('bFlagship')) $('bFlagship').onclick=()=>toggleFlagship();
 if($('bBoard')) $('bBoard').onclick=()=>openVillage('boardP');
 if($('bRep')) $('bRep').onclick=()=>openVillage('repP');
 function townKey(){ return atGuild()?'guild':String(curRegion()); }
@@ -1202,10 +1218,22 @@ let mode='world'; // 'world' | 'dungeon'
 function regionTargets(){ return SW.F.targets.map(t=>Object.assign({},t,{act:()=>regionAct(t)})); }
 function regionAct(t){ if(t.kind==='globe') openGlobe(); else if(t.kind==='portal') ridePortal(t.dest); else if(t.kind==='hive') takeHive(t); else if(t.kind==='dungeon') enterDungeon({name:t.name, lvl:t.lvl, ret:t.over&&SW.F.overtier?{x:SW.F.overtier&&SW.F.targets.filter(q=>q.over)[0].x, z:SW.F.targets.filter(q=>q.over)[0].z}:SW.F.barrow});
   else if(t.kind==='city') cityModal(t.city); else if(t.kind==='village') log('Villagers wave. '+PL.regionInfo(curRegion()).name+' has roads and homes now — one more seed job and it could become a city-state.');
-  else if(t.kind==='void') { log('▦ The void hums. Nothing here is programmed yet. Queue a seed job on the globe.'); openGlobe(); } }
+  else if(t.kind==='void') { log('▦ The void hums. Nothing here is programmed yet. Queue a seed job on the globe.'); openGlobe(); }
+  else if(t.kind==='farm'){ if(!S.reag) S.reag={}; const crop=String(t.label||'crop').replace(/^🌾\s*/,'').split(' · ')[0]||'reed-cane'; S.reag.reed_cane=(S.reag.reed_cane||0)+(/reed/i.test(crop)?1:0); S.life=(S.life||0)+1; townHelp('farm'); log('You work the '+crop+' plot. The town stores a share, and you keep +1 Life.'); save(); }
+  else if(t.kind==='dock'){ townHelp('dock'); log('The dock clerk logs your visit. Boats can tie here. The pier sits on the living shoreline.'); save(); }
+  else if(t.kind==='yard'){ townHelp('yard'); if(window.SHIPS){ if(!S.ship) S.ship=SHIPS.starter(); log('The shipyard looks over your '+S.ship.hull+' hull. Parts on the rack: '+SHIPS.yard('ocean').join(', ')+'.'); } else log('The shipyard is open. Hulls and spars wait on the slips.'); save(); }
+  else if(t.kind==='camp'){ townHelp('camp'); log('The brush-kin camp shares a dry seat and a little trail food.'); S.hp=Math.min(stats().maxHp, S.hp+2); save(); }
+  else if(t.kind==='spent') log('That hive is already spent. It will fill again in time.'); }
+function townHelp(kind){ const id=curRegion(); if(!S.towns) S.towns={}; if(!S.towns[id]&&window.TOWNBASE) S.towns[id]=TOWNBASE.freshTown(id); if(S.towns[id]&&window.TOWNBASE) TOWNBASE.help(S.towns[id], kind); }
 function ridePortal(id){ const fade=$('roadFade'); if(fade) fade.classList.add('on'); const wait=window.PORTALS?Math.min(400, PORTALS.FADE_MS):300;
   setTimeout(()=>{ travelTo(id); save(); setTimeout(()=>{ if(fade) fade.classList.remove('on'); }, window.PORTALS?PORTALS.FADE_MS:700); }, wait); }
-function takeHive(t){ if(!S.reag) S.reag={}; S.reag.royal_honey=(S.reag.royal_honey||0)+1; log('The hive gives up a jar of Royal Ironwood Bee Honey.'); t.kind='spent'; save(); }
+function takeHive(t){ if(!S.reag) S.reag={}; S.reag.royal_honey=(S.reag.royal_honey||0)+1; log('The hive gives up a jar of Royal Ironwood Bee Honey.');
+  const live=(SW.F.targets||[]).find(q=>q.kind==='hive'&&Math.hypot(q.x-t.x,q.z-t.z)<0.6);
+  if(live){ live.kind='spent'; live.label='🐝 Spent hive'; }
+  t.kind='spent';
+  if(!S.spentHives) S.spentHives={};
+  S.spentHives[curRegion()+':'+Math.round(t.x)+':'+Math.round(t.z)]=1;
+  save(); }
 function sitOn(t){ if(!t.sit){ log((t.verb||'Use')+': '+t.name+'. '+(t.flavor||'')); return; } player.sit={x:t.x,z:t.z,name:t.name}; player.pos.x=t.x; player.pos.z=t.z; log(t.name+'. '+(t.flavor||'')); }
 function worldTargets(){ const furn=(window.FURNITURE&&atGuild())?FURNITURE.targets('guild').map(t=>Object.assign({prio:40},t,{act:()=>sitOn(t)})):[]; const ship=(S.mode==='seedfall'&&window.SEEDFALL)?SEEDFALL.targets(S).map(t=>Object.assign({},t,{act:()=>shipAct(t)})):[]; const g=GATHERING.targets().map(t=>Object.assign({prio:/Skin the /.test(t.label||'')?10:40, kind:/Skin the /.test(t.label||'')?'carcass':'node'}, t)); const npc=NPCS.targets().map(t=>Object.assign({prio:70, kind:'talk'}, t)); const clan=(CLAN.targets()||[]).map(t=>Object.assign({prio:t.purge?60:75}, t)); return g.concat(resourceTargets(), npc, clan, furn, ship, baseWorldTargets()); }
 function resourceTargets(){ return nodes.filter(n=>n.ready&&n.rid&&window.ORES&&ORES.kind(n.rid)).map(n=>({x:n.x,z:n.z,r:2.6,label:ORES.prompt(n.rid),tip:ORES.tip(n.rid),act:()=>gatherNode(n)})); }
@@ -1360,8 +1388,8 @@ function updatePlayer(dt){
     const c=comps[i];
     const dx=p.x-c.pos.x, dz=p.z-c.pos.z, d=Math.hypot(dx,dz);
     c.pos.x=p.x; c.pos.z=p.z; c.hp=p.hp; c.max=p.max; c.cd=p.cd; c.healCd=p.healCd; c.buffCd=p.buffCd; c.spellCd=p.spellCd; c.bless=p.bless; c.target=p.target; c.stuck=p.stuck||0;
-    if(mode==='world'){ const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>10){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); c.pos.x=slot.x; c.pos.z=slot.z; p.x=slot.x; p.z=slot.z; } }
-    else if(mode==='dungeon'&&dun&&dun.walk&&window.CREW&&CREW.closeGap){ const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>10){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); const step=CREW.closeGap(c.pos, slot, dun.walk, 4); c.pos.x=step.x; c.pos.z=step.z; p.x=step.x; p.z=step.z; } }
+    if(mode==='world'){ const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>6){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); c.pos.x=slot.x; c.pos.z=slot.z; p.x=slot.x; p.z=slot.z; } }
+    else if(mode==='dungeon'&&dun&&dun.walk&&window.CREW&&CREW.closeGap){ const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>6){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); const step=CREW.closeGap(c.pos, slot, dun.walk, 4); c.pos.x=step.x; c.pos.z=step.z; p.x=step.x; p.z=step.z; } }
     c.pos.y=mode==='world'?groundY(c.pos.x,c.pos.z):0;
     c.model.position.copy(c.pos);
     if(d>0.02) c.model.rotation.y=lerpAngle(c.model.rotation.y, Math.atan2(dx,dz), Math.min(1,dt*10));
@@ -1421,7 +1449,8 @@ function enterDungeon(o){ o=o&&o.ret?o:null;
   const known=S.dunLibrary[layoutSeed];
   const returning=!!known&&!DS0;
   const salt=returning&&known.salt?known.salt:layoutSeed;
-  const themeId=(DS0&&DS0.theme)||(known&&known.theme)||(window.DUNGEONS?DUNGEONS.pick(layoutSeed):'crypt');
+  const biomeNow=(SW.F&&SW.F.info&&SW.F.info.biome)||'grass';
+  const themeId=(DS0&&DS0.theme)||(known&&known.theme)||(window.DUNGEONS?(DUNGEONS.pickBiome?DUNGEONS.pickBiome(layoutSeed, biomeNow):DUNGEONS.pick(layoutSeed)):'crypt');
   const party=charLevel();
   const run=window.DUNGEONS&&DUNGEONS.rollRun?DUNGEONS.rollRun(party, returning?salt:(layoutSeed+'|first')):{rooms:8, el:party, size:'large'};
   const legacy=!!(DS0&&DS0.rooms==null&&!DS0.roster);
@@ -1467,8 +1496,9 @@ function leaveDungeon(msg){ if(mode!=='dungeon') return; dunSaveState(); if(S.du
 function zeroReturn(){ const keep=S.inv.some(i=>i.equipped&&i.fx&&i.fx.zeroKeep); const lost=keep?0:Math.floor(S.gold*0.1); S.gold-=lost; S.hp=stats().maxHp;
   if(mode==='dungeon'){ leaveDungeon(); } if(!atGuild()) travelTo(guildId,true); const h=W.STATIONS.hall; player.pos.set(h.x,0,h.z+7); comps.forEach((c,i)=>c.pos.set(h.x-1+i,0,h.z+8.5));
   modal('<h3>⭕ Zero-Return</h3><div class="quote">Your HP hit zero. The Guild calls you home to re-center.</div><div>'+(keep?'Your Zero-Return Band glows — you keep all your gold.':'You dropped '+lost+' gold on the way back.')+'</div>'); save(); }
-function dungeonTargets(){ const t=GATHERING.targets().map(x=>Object.assign({prio:10, kind:x.gnode?'node':'carcass'}, x)); chests.forEach(c=>{ if(!c.open) t.push({x:c.x,z:c.z,r:2.2,prio:80,kind:'chest',label:(c.big?'💎 Boss chest':'📦 Loot chest')+' — roll d%',act:()=>openChest(c)}); });
-  (dun.camps&&dun.camps.length?dun.camps:(dun.camp?[dun.camp]:[])).forEach(c=>t.push({x:c.x,z:c.z,r:2.6,prio:90,kind:'campfire',label:(S.dun[dunName]||{}).rested?'🔥 Campfire (used this visit)':(hunted()?'🔥 Campfire (foes are still hunting)':'🔥 Rest at the campfire (full heal, once this visit)'),act:restAtCamp}));
+function dungeonTargets(){ if(!dun) return []; const campsNow=(dun.camps&&dun.camps.length?dun.camps:(dun.camp?[dun.camp]:[]));
+  const t=GATHERING.targets().map(x=>Object.assign({prio:10, kind:x.gnode?'node':'carcass'}, x)).filter(x=>x.kind!=='carcass'||!campsNow.some(c=>Math.hypot(c.x-x.x,c.z-x.z)<3.2)); chests.forEach(c=>{ if(!c.open) t.push({x:c.x,z:c.z,r:2.2,prio:80,kind:'chest',label:(c.big?'💎 Boss chest':'📦 Loot chest')+' — roll d%',act:()=>openChest(c)}); });
+  campsNow.forEach(c=>t.push({x:c.x,z:c.z,r:2.8,prio:95,kind:'campfire',label:(S.dun[dunName]||{}).rested?'🔥 Campfire (used this visit)':(hunted()?'🔥 Campfire (foes are still hunting)':'🔥 Rest at the campfire (full heal, once this visit)'),act:restAtCamp}));
   t.push({x:dun.exitAt[0],z:dun.exitAt[1],r:2.6,prio:100,kind:'exit',label:dunRet?'🪜 Climb back out':'🪜 Climb back to the Guild',act:()=>leaveDungeon('You climb out of '+(dunName||'the dungeon')+'.')});
   if(!mobs.some(m=>m.alive&&m.m.boss)) t.push({x:dun.portalAt[0],z:dun.portalAt[1],r:2.4,prio:100,kind:'portal',label:'🌀 Portal home (cleared!)',act:()=>{ S.clears++; if(!S.dunLibrary) S.dunLibrary={}; const key=dun.layoutSeed||((S.seed||'mori')+'|'+dunName); S.dunLibrary[key]={theme:dun.theme&&dun.theme.id, rooms:dun.rooms.length, salt:key+'|run|'+(S.clears)}; if(window.LETTERS) LETTERS.unseal(S); if(SW.F&&SW.F.overtier&&dunName===SW.F.overtier.name){ const qid=SW.F.overtier.quest; if(!S.quests) S.quests={}; S.quests[qid]={st:'done', n:1}; log('The Guild marks the over-tier rift closed.'); } delete S.dun[dunName]; S.hp=stats().maxHp; leaveDungeon(dunName+' cleared! Level up: you are now level '+charLevel()+' ('+S.hp+' HP). Dungeons feel deeper next time (treasure level '+treasureLevel()+').'); }});
   return t; }
@@ -1666,7 +1696,7 @@ function updateSky(dt){ const before=S.clock;
 /* ---------- HUD ---------- */
 function hud(){ const st=stats(); const hp=window.GEAR?GEAR.roundHp(S.hp):Math.round(S.hp); $('sHp').textContent=hp+'/'+st.maxHp; $('hpbar').firstElementChild.style.width=(S.hp/st.maxHp*100)+'%';
   $('sLife').textContent=S.life; $('sLarpy').textContent=S.larpy; $('sGold').textContent=S.gold; $('sHerbs').textContent=S.herbs; $('sOre').textContent=(S.ore||0)+(window.GATHERING?GATHERING.stand('ore'):0); $('sTimber').textContent=S.timber;
-  { const id=curRegion(), inf=PL.regionInfo(id), stg=stageOf(id); $('sRegion').textContent=mode==='dungeon'&&dun?'🕳 '+dunName+' · '+(dunRoomName()||'passage')+' · rooms '+(S.roomClears||0)+' · full clears '+(S.clears||0)+' · under '+inf.name:'🌍 '+(atGuild()?'The Guild · ':'')+inf.name+' · '+(stg?PL.BIOMES[inf.biome].name:'void')+' · '+STAGES[stg];
+  { const id=curRegion(), inf=PL.regionInfo(id), stg=stageOf(id); $('sRegion').textContent=mode==='flagship'?'🚀 Star Seed Flagship · orbit':mode==='dungeon'&&dun?'🕳 '+dunName+' · '+(dunRoomName()||'passage')+' · rooms '+(S.roomClears||0)+' · full clears '+(S.clears||0)+' · under '+inf.name:'🌍 '+(atGuild()?'The Guild · ':'')+inf.name+' · '+(stg?PL.BIOMES[inf.biome].name:'void')+' · '+STAGES[stg];
   if($('sWorld')&&window.IDLEBUILD) $('sWorld').textContent=IDLEBUILD.progressChip(); }
   const ri=rankInfo(); $('sRank').textContent='🔨 '+ri.name+' '+ri.p+'%'; renderHotbar(); $('bAttack').style.display=(document.body.classList.contains('phone')||mode==='dungeon')?'':'none';
   const brow=$('buffRow'); if(brow){ const keys=Object.keys(S.buffs||{}); brow.innerHTML=keys.map(k=>'<button type="button" data-buff="'+k+'">'+k+' '+Math.ceil(S.buffs[k])+'s</button>').join(''); brow.querySelectorAll('[data-buff]').forEach(b=>b.onclick=()=>{ if(window.EFFECTS) EFFECTS.dismiss(S.buffs, b.dataset.buff); if(player.model) player.model.userData.auraLeft=0; hud(); }); } }
@@ -1675,7 +1705,7 @@ function hud(){ const st=stats(); const hp=window.GEAR?GEAR.roundHp(S.hp):Math.r
 function setTownVisible(v){ const skip=new Set([hemi,sun,sun.target,stars,skyMesh,player.model].concat(comps.map(c=>c.model)));
   scene.children.forEach(o=>{ if(!o||skip.has(o)||o.isLight||o.userData.sw) return; o.visible=v; }); }
 function tfFinishCur(){ if(curJob&&curJob.kind==='tf'&&curJob.plan){ TF.finishNow(curJob.plan); finishJob(curJob); } }
-function travelTo(id, quiet){ if(mode==='dungeon'||crOpen) return; id=+id; tfFinishCur(); S.at=id===guildId?null:id; if(window.CLAN&&CLAN.ensure) CLAN.ensure(WD()); refreshFrameAt();
+function travelTo(id, quiet){ if(mode==='dungeon'||crOpen) return; id=+id; tfFinishCur(); S.at=id===guildId?null:id; if(SW.F) SW.F.overtier=null; if(window.CLAN&&CLAN.ensure) CLAN.ensure(WD()); refreshFrameAt();
   if(window.CLAN&&(!CLAN.site||CLAN.site.kind==null)&& (CLAN.isClan(id)||CLAN.isSister(id))) refreshFrameAt();
   if(id===guildId) LORE.unlockFlag('visit_guild'); else if(window.CLAN&&CLAN.site){ if(CLAN.site.kind==='clan') LORE.unlockFlag('visit_clan'); if(CLAN.site.kind==='haven'){ LORE.unlockFlag('visit_haven'); if(CLAN.pct&&CLAN.pct()>0) LORE.unlockFlag('see_blight'); } }
   if(SW.F&&SW.F.overtier&&window.QUESTS){ log('📜 Guild notice: an over-tier rift opened in this region. Close it down before the spillover spreads.'); if(!S.quests) S.quests={}; if(!S.quests[SW.F.overtier.quest]) S.quests[SW.F.overtier.quest]={st:'active', n:0}; }
@@ -1878,6 +1908,9 @@ function step(dt){ if(S.mode==='seedfall'&&S.ship&&window.SEEDFALL) SEEDFALL.tic
   const held=window.SHEETS&&SHEETS.shouldHold(sheetOpen()||document.body.classList.contains('menu'));
   if(!held) tickMarch();
   updateMori(dt);
+  if(window.SENSATION&&window.PERSONA_ENGINE){ if(!S.sense) S.sense=SENSATION.fresh(); if(!S.personaLive) S.personaLive=PERSONA_ENGINE.fresh('mori'); const moving=Math.hypot(player.pos.x-(S._px||player.pos.x), player.pos.z-(S._pz||player.pos.z))>0.01; S._px=player.pos.x; S._pz=player.pos.z; SENSATION.tick(S.sense, {exertion:moving?0.45:0.08, weather:dayNow<0.35?0.4:0.1, heal:S.hp<(stats().maxHp*0.5)?0:0.05, impact:0, pressure:mode==='dungeon'?0.4:0.1}, dt); PERSONA_ENGINE.tick(S.personaLive, S.sense, dt); }
+  if(window.TOWNBASE&&mode==='world'&&!atGuild()){ const id=curRegion(); if(stageOf(id)>=3){ if(!S.towns) S.towns={}; if(!S.towns[id]) S.towns[id]=TOWNBASE.freshTown(id); TOWNBASE.gatherTick(S.towns[id], dt, PL.regionInfo(id).biome); } }
+  if(mode==='flagship'&&window.FLAGSHIP) FLAGSHIP.tick(dt);
   nodes.forEach(n=>{ if(!n.ready&&!n.claimed&&n.regrow>0){ n.regrow-=dt; if(n.regrow<=0){ n.ready=true; n.crown.visible=true; n.stump.visible=false; if(n.label) n.label.visible=true; } } });
   nodes.forEach(n=>{ if(!n.label) return; const far=Math.hypot(n.x-player.pos.x, n.z-player.pos.z)>18; const menu=document.body.classList.contains('menu'); n.label.visible=!!(n.ready&&!far&&!menu); });
   weedT-=dt; if(weedT<=0){ weedT=4; if(weeds.length<26) spawnWeed(); }
@@ -1887,10 +1920,11 @@ function step(dt){ if(S.mode==='seedfall'&&S.ship&&window.SEEDFALL) SEEDFALL.tic
     const bi=$('bInteract'); if(bi) bi.classList.toggle('hot',!!curTarget);
     return;
   }
+  if(mode==='flagship'){ curTarget=null; TS.pump(); return; }
   updatePlayer(dt); if(mode==='world') noteBridge(dt); GATHERING.update(dt); CLAN.update(dt); if(mode==='world'){ NPCS.update(dt); DREADLORD.update(dt); } npcWatch();
   if(mode==='dungeon') updateDungeon(dt); else { if(heavy.plan.world) SW.update(player.pos.x,player.pos.z, heavy.plan.chunk); if(heavy.plan.build) TF.update(dt,player.pos.x,player.pos.z); if(heavy.plan.world) IMPOSTORS.update(); townT-=dt; if(townT<=0){ townT=1; setTownVisible(atGuild()); } }
   // targets
-  const tg=mode==='world'?worldTargets():dungeonTargets(); curTarget=pickInteract(tg, player.pos.x, player.pos.z);
+  const tg=mode==='world'?worldTargets():mode==='dungeon'?dungeonTargets():[]; curTarget=pickInteract(tg, player.pos.x, player.pos.z);
   TS.pump(); // v3.4 two-speed: foreground jobs now, background jobs inside the frame budget
   const bi=$('bInteract'); bi.textContent=document.body.classList.contains('phone')?'E':(curTarget?(IS_TOUCH?'':'E · ')+curTarget.label:'E · Interact'); bi.classList.toggle('hot',!!curTarget); bi.title=curTarget&&curTarget.tip?curTarget.tip:'';
 }
@@ -1898,18 +1932,22 @@ function renderWorld(which){ if(!window.OCCLUSION){ renderer.render(which, camer
 function render(day){ IMPOSTORS.setLight(0.32+0.68*day);
   if(crOpen){ renderCreator(); return; }
   if(globeOpen){ [lblD,lblM,lblDoll,lblT].forEach(e=>e.style.display='none'); obeliskAnim(); SW.globe.render(renderer); return; }
+  if(mode==='flagship'&&window.FLAGSHIP&&FLAGSHIP.current()){ renderFlagship(); return; }
   const tgt=new T.Vector3(player.pos.x, player.pos.y+1.5, player.pos.z);
   let pitch=mode==='dungeon'?Math.max(camPitch,0.95):camPitch, dist=mode==='dungeon'?Math.min(camDist,7):camDist;
   if(mode==='world'&&window.DREADLORD&&DREADLORD.camera){ const dc=DREADLORD.camera(); if(dc){ dist=Math.max(dist, dc.dist); pitch=dc.pitch; } }
   camera.position.set(tgt.x+Math.sin(camYaw)*Math.cos(pitch)*dist, tgt.y+Math.sin(pitch)*dist, tgt.z+Math.cos(camYaw)*Math.cos(pitch)*dist);
   if(mode==='world'){ const gy=W.height(camera.position.x,camera.position.z)+0.6; if(camera.position.y<gy) camera.position.y=gy; }
+  if(mode==='world'&&atGuild()&&window.WORLD&&WORLD.STATIONS){ const h=WORLD.STATIONS.hall; const near=Math.hypot(player.pos.x-(h.x+3.2), player.pos.z-(h.z-1.4))<6||Math.hypot(camera.position.x-h.x, camera.position.z-h.z)<8; if(near){ camPitch=Math.max(camPitch, 0.72); camera.position.y=Math.max(camera.position.y, (player.pos.y||0)+4.2); camera.lookAt(tgt); } }
   camera.lookAt(tgt);
   if(window.OCCLUSION&&mode==='world'){ OCCLUSION.update(scene, camera, {heightAt:(x,z)=>W.height(x,z), far:IS_TOUCH?120:200, budget:IS_TOUCH?12:20}); const rd=$('occRead'); if(rd){ rd.style.display=OCCLUSION.stats.debug?'block':'none'; if(OCCLUSION.stats.debug) rd.textContent='cull tested '+OCCLUSION.stats.tested+' · hidden '+OCCLUSION.stats.hidden+' · hill '+OCCLUSION.stats.hill+' · box '+OCCLUSION.stats.box+' · far '+OCCLUSION.stats.far; } }
   if(mode==='world'&&TF.shake>0){ const k=TF.shake*0.35; camera.position.x+=(Math.random()-0.5)*k; camera.position.y+=(Math.random()-0.5)*k; camera.position.z+=(Math.random()-0.5)*k; } // earth rumble
+  if(S.buffs&&S.buffs.light>0&&player.model){ player.model.userData.auraLeft=Math.max(player.model.userData.auraLeft||0, 0.2); }
   if(mode==='world'&&!atGuild()){ [lblD,lblM,lblDoll].forEach(e=>e.style.display='none'); SW.animate(clockT); paintThreatFog(); renderWorld(scene); }
   else if(mode==='world'){
     // tavern: roof hides when inside; neon lights drift
     const inT=tav.userData.inside(player.pos.x,player.pos.z)||tav.userData.inside(camera.position.x,camera.position.z); tav.userData.roof.visible=!inT;
+    if(hall){ const nearDoor=Math.hypot(player.pos.x-(W.STATIONS.hall.x+3.2), player.pos.z-(W.STATIONS.hall.z-1.4))<7||Math.hypot(camera.position.x-W.STATIONS.hall.x, camera.position.z-W.STATIONS.hall.z)<8; hall.traverse(o=>{ if(o.name==='hallRoof'||(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry')) o.visible=!nearDoor; }); }
     tav.userData.lights.forEach((o,i)=>{ const a=clockT*0.5+o.ph; o.l.position.set(Math.sin(a)*3.6, 2.6+Math.sin(a*1.7)*0.6, Math.cos(a*0.8)*2.6); o.l.intensity=(7+beatPulse*8)*(0.6+0.6*(1-day)); });
     tav.userData.edge.material.emissiveIntensity=1.2+beatPulse*2; beatPulse=Math.max(0,beatPulse-0.08);
     forge.userData.fire.material.emissiveIntensity=1+Math.sin(clockT*9)*0.3+Math.sin(clockT*23)*0.15;
@@ -1956,6 +1994,51 @@ function paintThreatFog(){
   if(scene.fog){ scene.fog.color.set(pal.colors[0]); scene.fog.near=Math.min(scene.fog.near, 28); }
 }
 function obeliskAnim(){ const u=obelisk.userData; u.orb.rotation.y=clockT*0.4; u.core.rotation.y=-clockT*0.3; u.ring.position.y=2.6+Math.sin(clockT*1.5)*0.6; const f=Math.min(1,programmedCount()/40); u.core.scale.setScalar(0.6+f*0.75); }
+let flagReturn=null;
+function toggleFlagship(){ if(mode==='flagship') leaveFlagship(); else enterFlagship(); }
+function enterFlagship(){
+  if(!window.FLAGSHIP||mode==='dungeon'||crOpen) return;
+  closeGlobe(); closeModal(); document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open'));
+  flagReturn={mode, x:player.pos.x, z:player.pos.z, at:S.at};
+  FLAGSHIP.fresh(S); FLAGSHIP.deployElevator(S, true); FLAGSHIP.deployCollector(S, true);
+  FLAGSHIP.enter({THREE:T, S, renderer, camera, scene});
+  mode='flagship';
+  log('Star Seed Flagship. Egg hull 2 miles across by 2.5 miles long. Away shuttles can land for soil samples and Adventure Guild quests.');
+  flagshipHud(true);
+}
+function leaveFlagship(){
+  if(mode!=='flagship') return;
+  FLAGSHIP.leave(); mode=(flagReturn&&flagReturn.mode)||'world';
+  flagshipHud(false);
+  log('Back aboard the ground. The flagship holds orbit.');
+}
+function flagshipHud(on){
+  let el=$('flagHud');
+  if(!on){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement('div'); el.id='flagHud'; el.style.cssText='position:fixed;right:8px;top:120px;z-index:8;background:rgba(8,12,18,.88);border:1px solid #8ab4ff55;border-radius:12px;padding:8px;max-width:300px;font-size:12px'; document.body.appendChild(el); }
+  const hud=FLAGSHIP.viewHud(S, S.clock);
+  el.innerHTML='<b>Star Seed viewscreen</b><div>720° roll '+hud.deg720+' · zone '+hud.zone.join(',')+' · barrels '+hud.barrels+' · torque '+hud.torque+'</div>'+
+    '<div class="small">Galactic pull '+((hud.galactic&&hud.galactic.lean)||0).toFixed(3)+' · tide '+((hud.wobble&&hud.wobble.tide)||0).toFixed(2)+'</div>'+
+    '<div class="row" style="margin-top:6px"><button data-fv="exterior">Exterior</button><button data-fv="interior">Interior</button><button data-fv="bridge">Bridge</button></div>'+
+    '<div class="row"><button data-fp="seed">Seed paint</button><button data-fp="ember">Ember + flames</button><button data-fr="1">Combat roll</button></div>'+
+    '<div class="row"><button data-fd="8">Digital Mori Pack</button><button data-fs="1">Launch away shuttle</button><button data-fl="1">Land / return</button></div>'+
+    '<div class="small">Defense: '+FLAGSHIP.DEFENSE.map(d=>d.id+'. '+d.name).join(' · ')+'</div>';
+  el.querySelectorAll('[data-fv]').forEach(b=>b.onclick=()=>{ FLAGSHIP.setView(b.dataset.fv, S); flagshipHud(true); });
+  el.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{ FLAGSHIP.setPaint(S, b.dataset.fp); FLAGSHIP.leave(); FLAGSHIP.enter({THREE:T, S, renderer, camera, scene}); FLAGSHIP.setView(S.flagship.view||'exterior', S); flagshipHud(true); });
+  el.querySelector('[data-fr]').onclick=()=>{ FLAGSHIP.combatRoll(S, 1); flagshipHud(true); };
+  el.querySelector('[data-fd]').onclick=()=>{ FLAGSHIP.setDefense(S, 8, true); log('Digital Mori Pack armed. Collectors stay harvest-only.'); flagshipHud(true); };
+  el.querySelector('[data-fs]').onclick=()=>{ FLAGSHIP.sampleSoil(S, curRegion()); log('Away shuttle launched. Soil sample logged. Adventure Guild work can continue on the ground.'); };
+  el.querySelector('[data-fl]').onclick=()=>leaveFlagship();
+}
+function renderFlagship(){
+  const live=FLAGSHIP.current(); if(!live) return;
+  const view=(S.flagship&&S.flagship.view)||'exterior';
+  const cam=FLAGSHIP.cameraFor(view, live.dims);
+  camera.position.set(cam.x, cam.y, cam.z); camera.lookAt(cam.lx, cam.ly, cam.lz);
+  if(S.flagship) live.ship.rotation.z=S.flagship.roll||0;
+  renderer.render(live.scene, camera);
+  flagshipHud(true);
+}
 let dayNow=1;
 function frame(now){ const raw=now-last, dt=Math.min(0.05,raw/1000); last=now; const t0=performance.now(); try{ dayNow=updateSky(dt); step(dt); const t1=performance.now(); hudT-=dt; if(hudT<=0){ hudT=0.2; hud(); } saveT+=dt; if(saveT>8){ saveT=0; save(); } render(dayNow); perfFrame(raw, t1-t0, performance.now()-t0); }catch(e){ console.error(e); } requestAnimationFrame(frame); }
 /* ---------- v3.4 Phase 2 modules: two-speed scheduler, gathering, South Park cards ---------- */
@@ -2007,6 +2090,6 @@ requestAnimationFrame(frame);
 window.__g={ castSpellFx, placeStructure, get PLOTS(){return PLOTS;}, get guildRoads(){return guildRoads;}, get S(){return S;}, get dun(){return dun;}, W, get target(){return curTarget&&curTarget.label;}, stats, get dl(){return DELROTH_LINES[delroth.line];}, get jobs(){return jobs;}, get cur(){return curJob;}, get mode(){return mode;}, get mobs(){return mobs;}, get chests(){return chests;}, built, player, mori, camera,
   step:(sec,dt)=>{ dt=dt||0.05; for(let t=0;t<sec;t+=dt){ updateSky(dt); step(dt); } hud(); render(dayNow); }, queueJob, acceptSuggestion, openCreator, closeCreator, selectChar, enterDungeon, leaveDungeon, attack, openChest, benchUI, craftItem, lootRoll, rarity, charLevel, dollShop, outpostShop, goBlue, wakeMori, renderBar, useSlot,
   setCam:(y,p,d)=>{ camYaw=y; camPitch=p; camDist=d; }, setCr:(y,p,d,f)=>{ crYaw=y; crPitch=p; crDist=d; crFocus=f; }, teleport:(x,z)=>{ player.pos.set(x,0,z); }, CRAFT, save,
-  SW, PL, get guildId(){ return guildId; }, stageOf, travelTo, openGlobe, closeGlobe, applySeed, advanceRegion, seedCandidate, programmedCount, renderSeedPanel, cityModal, get globeOpen(){ return globeOpen; }, makeSuggestion, delroth, TF, PERF, QUAL, applyQuality, perfLine, queueTF, tfSuggestion, sendChat:(v)=>{ $('chatIn').value=v; sendChat(); }, renderJobs, restAtCamp, startNow:(kind,what)=>{ if(curJob&&!curJob.plan){ if(curJob.target&&curJob.target.claimed){ curJob.target.ready=true; curJob.target.claimed=false; } curJob=null; mori.path=[]; } startJob({kind,what,id:S.nid++}); return curJob; }, dunRoomAt, armorInfo, get dunName(){ return dunName; }, renderer, scene, GA:GATHERING, IMP:IMPOSTORS, CLAN, TS, killMob, foeAttack, drink, renderBag, missing, spend, BREWS, FORGES, queueCleanse, get curRegion(){ return curRegion(); }, get dayNow(){ return dayNow; },
+  SW, PL, get guildId(){ return guildId; }, stageOf, travelTo, openGlobe, closeGlobe, applySeed, advanceRegion, seedCandidate, programmedCount, renderSeedPanel, cityModal, get globeOpen(){ return globeOpen; }, makeSuggestion, delroth, TF, PERF, QUAL, applyQuality, perfLine, queueTF, tfSuggestion, sendChat:(v)=>{ $('chatIn').value=v; sendChat(); }, renderJobs, restAtCamp, startNow:(kind,what)=>{ if(curJob&&!curJob.plan){ if(curJob.target&&curJob.target.claimed){ curJob.target.ready=true; curJob.target.claimed=false; } curJob=null; mori.path=[]; } startJob({kind,what,id:S.nid++}); return curJob; }, dunRoomAt, armorInfo, get dunName(){ return dunName; }, renderer, scene, GA:GATHERING, IMP:IMPOSTORS, CLAN, TS, killMob, foeAttack, drink, renderBag, missing, spend, BREWS, FORGES, queueCleanse, get curRegion(){ return curRegion(); }, get dayNow(){ return dayNow; }, enterFlagship, leaveFlagship, applyItemFx, regionAct, takeHive,
   NPCS, QUESTS, MORICHAT, MEMORY, LORE, DREADLORD, IDLEBUILD, TREASURY, HERBAL, STATIONS, openNpc, npcSay, endNpc, openMoriChat, get chatNpc(){ return chatNpc; }, get benchCfg(){ return benchCfg; }, set benchCfg(v){ benchCfg=v; }, benchFit, benchOrder, crafterCL, worldStats, VOICE, moriCtx, npcCoupon, chatSend:(v)=>sendChat(v), DAY, addItem, renderQuests, renderLore, renderMemory, renderPersona, playerPersona, chatEdit, chatRegen, chatPin, charLevelQ:()=>charLevel(), noteCivic, noteRoomClear, civicProfileFor, civicHTML, pickInteract, hud, dropBrokenJob };
 })();
