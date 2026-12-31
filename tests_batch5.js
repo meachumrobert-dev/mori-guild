@@ -91,7 +91,7 @@ const G=ctx.GATHERING;
   ok(ids.indexOf('fire_gland')<0&&ids.indexOf('ember_core')>=0, id+' drops an ember, not a fire beetle gland');
 });
 ok(G.PARTS.firebeetle.some(p=>p[0]==='fire_gland'), 'the fire beetle still has its gland');
-ok(G.skinLine([])===''&&/Skin the carcass/.test('down'+G.skinLine(['Ember Core'])), 'an empty skin line is omitted, and a real drop is named');
+ok(G.skinLine([])===''&&/Ember Core/.test('down'+G.skinLine(['Ember Core'], {type:'elemental', kind:'magmin'})), 'an empty skin line is omitted, and a real drop is named');
 
 const walk=(x,z)=>z>=-1&&z<=4&&!(x>8&&x<12);
 const far={x:0,z:1};

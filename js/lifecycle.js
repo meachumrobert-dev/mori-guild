@@ -56,9 +56,10 @@ function normalizeUse(it){
 }
 function stampSlot(it){
   if(!it) return it;
-  if(SLOTLESS[it.kind]){ it.slot=null; return it; }
+  if(SLOTLESS[it.kind]){ it.slot=null; if(!wearKind(it)) it.equipped=false; return it; }
   const G=root.GEAR||(typeof GEAR!=='undefined'?GEAR:null);
   if(G) it.slot=G.slotOf(it);
+  if(!it.slot) it.equipped=false;
   return it;
 }
 function prepare(it, nid){
@@ -70,7 +71,26 @@ function prepare(it, nid){
   if(root.EFFECTS) EFFECTS.price(it);
   return it;
 }
+function wearFix(inv){
+  const G=root.GEAR||(typeof GEAR!=='undefined'?GEAR:null);
+  const worn={};
+  (inv||[]).forEach(it=>{
+    if(!it) return;
+    stampSlot(it);
+    if(!it.equipped) return;
+    if(!wearKind(it)||!it.slot){ it.equipped=false; return; }
+    const slot=it.slot==='ring'||it.slot==='ring2'?'ring':it.slot;
+    if(slot==='ring'){
+      worn.ring=(worn.ring||0)+1;
+      if(worn.ring>2) it.equipped=false;
+      return;
+    }
+    if(worn[slot]) it.equipped=false;
+    else worn[slot]=it;
+  });
+  return inv;
+}
 function canEquip(it){ return wearKind(it); }
-root.LIFECYCLE={SLOTLESS, WEARABLE, wearKind, bagAction, charged, initCharges, normalizeUse, stampSlot, prepare, canEquip};
+root.LIFECYCLE={SLOTLESS, WEARABLE, wearKind, bagAction, charged, initCharges, normalizeUse, stampSlot, prepare, canEquip, wearFix};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.LIFECYCLE;
 })(typeof window!=='undefined'?window:globalThis);

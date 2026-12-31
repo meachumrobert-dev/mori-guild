@@ -35,11 +35,18 @@ function sell(town, id, qty){
   if(qty<1) return {ok:false, why:'nothing to sell'};
   const each=price(town, id);
   const purse=Math.max(0, town.coin||0);
-  let paid=Math.round(each*qty*100)/100;
-  if(paid>purse) paid=purse;
+  const paid=Math.round(each*qty*100)/100;
+  if(paid>purse+1e-6) return {ok:false, why:'the town cannot pay '+paid+' coin', each, paid:0, ask:paid, purse};
   town.items[id]=(town.items[id]||0)+qty;
   town.coin=Math.round((purse-paid)*100)/100;
   return {ok:true, each, paid, price:price(town, id)};
+}
+function income(town){
+  town=town||{};
+  const pop=Math.max(8, town.pop|0);
+  const add=Math.round(Math.max(36, pop*2.4)*100)/100;
+  town.coin=Math.round(((town.coin||0)+add)*100)/100;
+  return add;
 }
 function produce(town, recipe){
   if(!recipe||recipe.cap) return {ok:false, why:'that recipe is past the village cap'};
@@ -58,6 +65,6 @@ function migrate(save){
   save.village.v=1;
   return save;
 }
-root.STOCKPILE={MIN, MAX, BASE, baseOf, price, town, ensure, sell, produce, migrate, register};
+root.STOCKPILE={MIN, MAX, BASE, baseOf, price, town, ensure, sell, produce, migrate, register, income};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.STOCKPILE;
 })(typeof window!=='undefined'?window:globalThis);

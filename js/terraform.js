@@ -82,7 +82,7 @@ function buildVis(){ attach(); clearVis(); if(!cur) return; cur.lakes.forEach(la
 const dm=new T.Object3D(), tcol=new T.Color();
 function placeTrees(px,pz,force){ if(!pine||!cur) return; if(px==null&&lastTreeAt){ px=lastTreeAt[0]; pz=lastTreeAt[1]; } if(px==null){ px=0; pz=0; }
   lastTreeAt=[px,pz]; const R=quality.treeR; let np=0, no=0, nt=0;
-  for(let i=0;i<cur.trees.length;i++){ const t=cur.trees[i]; const [x,z,s,ty]=t; if(Math.hypot(x-px,z-pz)>R) continue; const sp=window.LUMBER?LUMBER.fromSaved(ty): (ty===0?'pine':'oak'); const shape=window.LUMBER?LUMBER.shapeOf(sp):(ty===0?'soft':'hard'); const spec=window.LUMBER&&LUMBER.species(sp);
+  for(let i=0;i<cur.trees.length;i++){ const t=cur.trees[i]; const [x,z,s,ty]=t; if(Math.hypot(x-px,z-pz)>R) continue; if(!(s>0) || blocks(x,z,SW.heightAt(x,z))) continue; const sp=window.LUMBER?LUMBER.fromSaved(ty): (ty===0?'pine':'oak'); const shape=window.LUMBER?LUMBER.shapeOf(sp):(ty===0?'soft':'hard'); const spec=window.LUMBER&&LUMBER.species(sp);
     const g=t.g!=null?t.g:1; const key='tf|'+cur.id+'|'+i; const stump=window.GATHERING&&GATHERING.ready&&!GATHERING.ready({key}); const k=stump?Math.max(0.08,s*0.18):Math.max(0.0001,s*g);
     const tall=shape==='yew'?1.4:shape==='iron'?0.75:shape==='soft'?1.25:1;
     dm.position.set(x,SW.heightAt(x,z)-0.25,z); dm.rotation.set(0,i*1.7,0); dm.scale.set(k,k*tall,k); dm.updateMatrix();
@@ -110,7 +110,7 @@ function floraOK(x,z){ const F=SW.F; const h=SW.baseHeightAt(x,z); if(F.seaY!=nu
 const flItems=[];
 function placeFlowers(px,pz){ if(!flora||!cur) return; if(px==null&&lastFlAt){ px=lastFlAt[0]; pz=lastFlAt[1]; } if(px==null){ px=0; pz=0; } lastFlAt=[px,pz];
   const R=quality.flowerR, lim=quality.flowerCap; flItems.length=0;
-  for(let i=0;i<cur.flowers.length;i++){ const f=cur.flowers[i]; if(Math.abs(f[0]-px)>R||Math.abs(f[1]-pz)>R) continue; if(f.y==null||inDirty(f[0],f[1])) f.y=SW.heightAt(f[0],f[1]); const g=f.g!=null?f.g:1;
+  for(let i=0;i<cur.flowers.length;i++){ const f=cur.flowers[i]; if(!(f[4]>0) || blocks(f[0],f[1],SW.heightAt(f[0],f[1]))) continue; if(Math.abs(f[0]-px)>R||Math.abs(f[1]-pz)>R) continue; if(f.y==null||inDirty(f[0],f[1])) f.y=SW.heightAt(f[0],f[1]); const g=f.g!=null?f.g:1;
     flItems.push([f[0],f.y,f[1],f[2],f[3],f[4]*g,fr01(f[0],f[1]),(f[0]-px)*(f[0]-px)+(f[1]-pz)*(f[1]-pz)]); }
   if(quality.natural!==false){ const G=44, i0=Math.floor((px-R)/G), i1=Math.floor((px+R)/G), j0=Math.floor((pz-R)/G), j1=Math.floor((pz+R)/G);
     for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const p=natPatch(i,j); for(const f of p){ const dx=f[0]-px, dz=f[2]-pz; if(Math.abs(dx)>R||Math.abs(dz)>R) continue; if(f[1]==null||inDirty(f[0],f[2])) f[1]=SW.heightAt(f[0],f[2]);
@@ -231,8 +231,36 @@ function tick(P,dt,player){ if(!cur||cur.id!==P.region) return false; P.t+=dt; c
   showAvatar(P,dt); if(P.i>=P.steps){ complete(P); return true; } return false; }
 function finishNow(P){ if(!P||P.done) return; const was=cur; if(!cur||cur.id!==P.region){ cur=get(P.region); }
   applySteps(P,P.steps-P.i,false); if(P.lakeRec) delete P.lakeRec.anim; if(P.riverRec) delete P.riverRec.show; complete(P); cur=was; }
+function dryNear(x,z){
+  if(!blocks(x,z,SW.heightAt(x,z))) return {x:x,z:z};
+  for(let r=2;r<=18;r+=2) for(let k=0;k<12;k++){
+    const a=k/12*Math.PI*2, nx=x+Math.cos(a)*r, nz=z+Math.sin(a)*r;
+    if(!blocks(nx,nz,SW.heightAt(nx,nz))) return {x:nx,z:nz};
+  }
+  return null;
+}
+function scrubFlooded(r){
+  if(!r) return;
+  (r.trees||[]).forEach(t=>{
+    if(!t||t[2]<=0) return;
+    const h=SW.heightAt(t[0],t[1]);
+    if(!blocks(t[0],t[1],h) && !(waterAt(t[0],t[1])!=null && waterAt(t[0],t[1])>h-0.4)) return;
+    const dry=dryNear(t[0],t[1]);
+    if(dry){ t[0]=dry.x; t[1]=dry.z; }
+    else t[2]=0;
+  });
+  (r.flowers||[]).forEach(f=>{
+    if(!f) return;
+    const h=SW.heightAt(f[0],f[1]);
+    if(!blocks(f[0],f[1],h) && !(waterAt(f[0],f[1])!=null && waterAt(f[0],f[1])>h-0.4)) return;
+    const dry=dryNear(f[0],f[1]);
+    if(dry){ f[0]=dry.x; f[1]=dry.z; }
+    else f[4]=0;
+  });
+  r.dirty=true;
+}
 function complete(P){ if(P.done) return; P.done=true; const r=cache.get(io.key()+':'+P.region)||cur; growing.forEach(t=>t.g=1); growing=[]; while(P.kind==='grove'&&(P.fi||0)<P.flowers.length) plantF(P,r,false); growingF.forEach(f=>f.g=1); growingF=[];
-  r.feats.push([KCODE[P.kind],P.x,P.z,P.r]); r.dirty=true; bbox(r); hideAvatar(); treeTimer=-1e9; if(r===cur){ placeTrees(null,null,true); if(P.kind!=='grove'&&P.kind!=='meadow') natCache.clear(); flDirty=[-1e9,-1e9,1e9,1e9]; buildPatches(); placeFlowers(null,null); } }
+  r.feats.push([KCODE[P.kind],P.x,P.z,P.r]); r.dirty=true; bbox(r); hideAvatar(); treeTimer=-1e9; if(P.kind==='lake'||P.kind==='river') scrubFlooded(r); if(r===cur){ placeTrees(null,null,true); if(P.kind!=='grove'&&P.kind!=='meadow') natCache.clear(); flDirty=[-1e9,-1e9,1e9,1e9]; buildPatches(); placeFlowers(null,null); if(SW.cutTrees) SW.cutTrees(SW.CUT.x, SW.CUT.z, SW.CUT.r); } }
 /* Mori's seed-self: a projection of Mori that appears at the edit spot */
 function showAvatar(P,dt){ if(!tfRoot) return; if(!avatar){ avatar=HERO.build(Object.assign({},HERO.PRESETS.mori)); avatar.scale.setScalar(1.15); avatar.traverse(o=>{ if(o.material&&o.material.emissive){ o.material=o.material.clone(); o.material.emissive.set('#3a8a10'); o.material.emissiveIntensity=0.35; } }); }
   if(!avatarOn){ tfRoot.add(avatar); avatarOn=true; ring.visible=true; }
@@ -250,17 +278,18 @@ function update(dt,px,pz){ if(!tfRoot||!cur) return; if(needVis) buildVis(); ste
   treeTimer-=dt; const moved=!lastTreeAt||Math.hypot(px-lastTreeAt[0],pz-lastTreeAt[1])>12; if(moved||(treeTimer<=0&&treeTimer>-1e8)){ placeTrees(px,pz); treeTimer=growing.length?0.05:-1e9; } }
 window.TERRAFORM={ KINDS, CAP, CELL,
   init(o){ io=o; }, reset(){ flush(); cache.clear(); cur=null; },
-  bind(id){ if(id<0){ cur=null; if(tfRoot) clearVis(); hideAvatar(); return null; } attach(); cur=get(id); needVis=true; return deltaAt; },
+  bind(id){ if(id<0){ cur=null; if(tfRoot) clearVis(); hideAvatar(); return null; } attach(); cur=get(id); scrubFlooded(cur); needVis=true; return deltaAt; },
   get cur(){ return cur; }, deltaAt, waterAt, blocks, plan, tick, finishNow, update, flush, pickSpot, get shake(){ return shake; },
   setQuality(q){ quality=Object.assign(quality,q); lastTreeAt=null; lastFlAt=null; },
   stats(){ return {region:cur&&cur.id, cells:cur?cur.cells.size:0, trees:cur?cur.trees.length:0, drawnTrees:pine?pine.count+oak.count:0, feats:cur?cur.feats.length:0, lakes:cur?cur.lakes.length:0, rivers:cur?cur.rivers.length:0, cached:cache.size,
     particles:part.sp?part.sp.live+part.du.live:0, flowers:cur?cur.flowers.length:0, drawnFlowers:flora?flora.drawn||0:0, flowerDraws:flora?flora.draws:0, flowerTris:flora?flora.tris||0:0, patches:patchMesh.length, bytes:cur?encodeCells(cur.cells).length:0}; },
   summary(id){ const r=id==null?cur:get(id); if(!r) return ''; const c={}; r.feats.forEach(f=>{ const k=KNAME[f[0]]; c[k]=(c[k]||0)+1; }); return {counts:c, trees:r.trees.length, flowers:r.flowers.length, cells:r.cells.size}; },
   encode, decode, refreshTrees(){ placeTrees(null,null,true); },
-  treeChops(){ if(!cur||!window.LUMBER) return []; return cur.trees.map((t,i)=>{ const sp=LUMBER.species(LUMBER.fromSaved(t[3]))||LUMBER.species('oak'); return {key:'tf|'+cur.id+'|'+i, x:t[0], z:t[1], y:SW.heightAt(t[0],t[1]), type:'wood', rid:sp.log, tier:sp.tier, req:LUMBER.req(sp.tier), tree:true}; }); },
+  treeChops(){ if(!cur||!window.LUMBER) return []; return cur.trees.map((t,i)=>{ if(!(t[2]>0) || blocks(t[0],t[1],SW.heightAt(t[0],t[1]))) return null; const sp=LUMBER.species(LUMBER.fromSaved(t[3]))||LUMBER.species('oak'); return {key:'tf|'+cur.id+'|'+i, x:t[0], z:t[1], y:SW.heightAt(t[0],t[1]), type:'wood', rid:sp.log, tier:sp.tier, req:LUMBER.req(sp.tier), tree:true}; }).filter(Boolean); },
+  scrubFlooded(){ if(cur) scrubFlooded(cur); },
   /* v3.4: what the impostor layer draws beyond the 3D cut: Mori's planted trees + one clump card per natural flower patch */
   cardSources(px,pz,r0,r1){ const trees=[], fl=[]; if(!cur) return {trees,fl};
-    for(const t of cur.trees){ const d=Math.hypot(t[0]-px,t[1]-pz); if(d<r0||d>r1) continue; const g=t.g!=null?t.g:1; if(g<0.3) continue; trees.push([t[0],t[1],t[2]*g,t[3]]); }
+    for(const t of cur.trees){ if(!(t[2]>0) || blocks(t[0],t[1],SW.heightAt(t[0],t[1]))) continue; const d=Math.hypot(t[0]-px,t[1]-pz); if(d<r0||d>r1) continue; const g=t.g!=null?t.g:1; if(g<0.3) continue; trees.push([t[0],t[1],t[2]*g,t[3]]); }
     if(quality.natural!==false&&window.FLORA){ const G=44, R=Math.min(r1,240), i0=Math.floor((px-R)/G), i1=Math.floor((px+R)/G), j0=Math.floor((pz-R)/G), j1=Math.floor((pz+R)/G);
       for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const cx=(i+0.5)*G, cz=(j+0.5)*G; const dd=Math.hypot(cx-px,cz-pz); if(dd>R+G||dd<r0-G) continue; const p=natPatch(i,j); if(p.length<4) continue;
         let sx=0, sz=0; const cnt={}; p.forEach(f=>{ sx+=f[0]; sz+=f[2]; cnt[f[3]]=(cnt[f[3]]||0)+1; }); sx/=p.length; sz/=p.length; const d=Math.hypot(sx-px,sz-pz); if(d<r0||d>R) continue;

@@ -43,7 +43,7 @@ if(window.RECIPES) RECIPES.migrate(S);
 if(window.LEGEND&&window.STOCKPILE){ const prices=LEGEND.prices(); for(const id in prices) STOCKPILE.register(id, prices[id]); }
 if(window.EFFECTS){ if(!S.buffs) S.buffs={}; EFFECTS.scrub(S.buffs); if(S.inv){ S.inv.forEach(it=>EFFECTS.price(it)); EFFECTS.rings(S.inv); } }
 
-function save(){ S.player={x:player.pos.x,z:player.pos.z,yaw:camYaw}; S.jobs=jobs.filter(j=>j&&!(j.kind==='tf'&&j.plan==null&&j.broken)).map(j=>({kind:j.kind,what:j.what})); if(curJob&&!curJob.idle&&!(curJob.kind==='tf'&&!curJob.plan)) S.jobs.unshift({kind:curJob.kind,what:curJob.what}); if(window.DIRPACK&&trail.length>1){ try{ const pts=trail.map(p=>[p.x,p.z]); const rec=DIRPACK.encodePath2D(pts); S.trailPack={n:rec.n, start:rec.start, packed:DIRPACK.toB64(rec.packed)}; }catch(e){} } try{ TF.flush(); }catch(e){} if(window.SAVE) S.saveV=SAVE.VERSION; store.set(SAVE_KEY,S); if(window.SAVE) store.set(SAVE.MIND_KEY, SAVE.mindOf(S)); }
+function save(){ persistBots(); S.player={x:player.pos.x,z:player.pos.z,yaw:camYaw}; S.jobs=jobs.filter(j=>j&&!(j.kind==='tf'&&j.plan==null&&j.broken)).map(j=>({kind:j.kind,what:j.what})); if(curJob&&!curJob.idle&&!(curJob.kind==='tf'&&!curJob.plan)) S.jobs.unshift({kind:curJob.kind,what:curJob.what}); if(window.DIRPACK&&trail.length>1){ try{ const pts=trail.map(p=>[p.x,p.z]); const rec=DIRPACK.encodePath2D(pts); S.trailPack={n:rec.n, start:rec.start, packed:DIRPACK.toB64(rec.packed)}; }catch(e){} } try{ TF.flush(); }catch(e){} if(window.SAVE) S.saveV=SAVE.VERSION; store.set(SAVE_KEY,S); if(window.SAVE) store.set(SAVE.MIND_KEY, SAVE.mindOf(S)); }
 
 /* ---------- characters ---------- */
 let CH=store.get(CHAR_KEY);
@@ -257,8 +257,10 @@ S.structs.forEach(s=>{ if(PLOTS[s.plot]) placeStructure(s.type,s.plot,s.seed,tru
 function rangedWeapon(it){ return !!(it&&window.GEAR&&GEAR.weaponOf(it.name).ranged); }
 function shieldSpell(it){ const spells=it&&it.spells||[]; return /glimmercloak/i.test(it&&it.name||'')||spells.some(n=>/^shield$/i.test(n)); }
 function addItem(it){ if(!it) return it; if(window.LIFECYCLE) LIFECYCLE.prepare(it, S.nid); if(window.EFFECTS) EFFECTS.price(it); if(it.kind==='potion'&&window.SRD&&SRD.potion&&/cure light wounds/i.test(it.name||'')){ const p=SRD.potion('clw'); it.name=p.name; it.value=p.value; it.fx=Object.assign({}, p.fx); it.kind='potion'; }
-  if(!it.id||String(it.id).indexOf('i')!==0||(S.inv||[]).some(x=>x&&x.id===it.id)) it.id='i'+(S.nid++); else if(S.nid<=+(String(it.id).slice(1)||0)) S.nid=+(String(it.id).slice(1))+1; if(!S.inv) S.inv=[]; S.inv.push(it);
+  if(window.TRACK){ TRACK.bagOf(S); const taken=TRACK.usedSet(S); if(!it.id||(!TRACK.SPECIAL[it.id]&&taken[it.id])) it.id=TRACK.alloc(S, it.id); TRACK.stamp(S, it, {type:'bag'}); }
+  else if(!it.id||String(it.id).indexOf('i')!==0||(S.inv||[]).some(x=>x&&x.id===it.id)){ let id='i'+(S.nid++); while((S.inv||[]).some(x=>x&&x.id===id)) id='i'+(S.nid++); it.id=id; } else if(S.nid<=+(String(it.id).slice(1)||0)) S.nid=+(String(it.id).slice(1))+1; if(!S.inv) S.inv=[]; S.inv.push(it);
   if(window.GEAR) it.slot=GEAR.slotOf(it);
+  if(window.LIFECYCLE) LIFECYCLE.stampSlot(it);
   if(it.kind==='weapon'){ const bow=rangedWeapon(it); const cur=S.inv.find(x=>x.equipped&&x.kind==='weapon'&&x!==it&&rangedWeapon(x)===bow); if(!cur||itemScore(it)>itemScore(cur)){ if(cur) cur.equipped=false; it.equipped=true; } }
   else if(it.kind==='armor'||it.kind==='shield'){ const cur=S.inv.find(x=>x.equipped&&x.kind===it.kind&&x!==it); if(!cur||itemScore(it)>itemScore(cur)){ if(cur) cur.equipped=false; it.equipped=true; } }
   else if(it.kind==='ring'||(window.GEAR&&GEAR.slotOf(it)==='ring')){ const rings=S.inv.filter(x=>x!==it&&x.equipped&&(x.kind==='ring'||(window.GEAR&&GEAR.slotOf(x)==='ring'))); if(rings.length<2) it.equipped=true; else log(it.name+' is in the bag. Equip it to choose which ring it replaces.'); }
@@ -272,7 +274,7 @@ function armorInfo(it){ const n=(it.armorType||'')+' '+(it.name||''); for(const 
 function shieldInfo(it){ const n=(it.armorType||'')+' '+(it.name||''); for(const a of SHIELD_SRD) if(a[0].test(n)) return {type:a[1],ac:a[2]}; return {type:'Light Shield',ac:1}; }
 function itemScore(it){ const f=it.fx||{}; let base=0; if(it.kind==='armor'){ const a=armorInfo(it); base=a.ac+Math.min(DEX_MOD,a.md); } else if(it.kind==='shield') base=shieldInfo(it).ac;
   return base+(it.bonus||0)*(it.kind==='weapon'?2:1)+(it.mw&&!it.bonus&&it.kind==='weapon'?1:0)+(it.special?1:0)+(f.ac||0)+(f.atk||0)+(f.dmg||0)+(f.speed||0)*3; }
-function stats(){ let ac=10, atk=3, dmg=1, speed=0, arm=0, md=99, shd=0, defl=0, nat=0, other=0, aT='', die='1d8', threat=20, ranged=false, reach=2.1; S.inv.filter(i=>i.equipped).forEach(i=>{ const f=i.fx||{}; const kind=window.GEAR?GEAR.bonusKind(i):'magic'; if(i.kind==='weapon'){ const bow=rangedWeapon(i); if(bow){ ranged=true; reach=8.5; } atk+=i.bonus||(i.mw?1:0); dmg+=i.bonus||0; if(window.GEAR){ const w=GEAR.weaponOf(i.name,'medium'); die=w.die; threat=w.threat; } } if(i.kind==='armor'){ const a=armorInfo(i); arm=a.ac+(i.bonus||0); md=a.md; aT=a.type; } if(i.kind==='shield') shd=Math.max(shd, shieldInfo(i).ac+(i.bonus||0)); const continuous=i.use==='continuous'||/continuous/i.test(i.use||''); if(f.ac&&(!shieldSpell(i)||continuous)){ if(kind==='shield'||shieldSpell(i)) shd=Math.max(shd, f.ac); else if(kind==='natural') nat+=f.ac; else if(kind==='deflection') defl+=f.ac; else if(kind==='armor') arm+=f.ac; else other+=f.ac; } if(!chargedPassive(i)){ atk+=f.atk||0; dmg+=f.dmg||0; speed+=f.speed||0; } });
+function stats(){ let ac=10, atk=3, dmg=1, speed=0, arm=0, md=99, shd=0, defl=0, nat=0, other=0, aT='', die='1d8', threat=20, ranged=false, reach=2.1; S.inv.filter(i=>i.equipped).forEach(i=>{ const f=i.fx||{}; const kind=window.GEAR?GEAR.bonusKind(i):'magic'; if(i.kind==='weapon'){ const bow=rangedWeapon(i); if(bow){ ranged=true; reach=8.5; } atk+=i.bonus||(i.mw?1:0); dmg+=i.bonus||0; if(window.GEAR){ const w=GEAR.weaponOf(i.name,'medium'); die=w.die; threat=w.threat; } } if(i.kind==='armor'){ const a=armorInfo(i); arm=a.ac+(i.bonus||0); md=a.md; aT=a.type; } if(i.kind==='shield') shd=Math.max(shd, shieldInfo(i).ac+(i.bonus||0)); const continuous=i.use==='continuous'||/continuous/i.test(i.use||''); if(f.ac&&!chargedPassive(i)&&(!shieldSpell(i)||continuous)){ if(kind==='shield'||shieldSpell(i)) shd=Math.max(shd, f.ac); else if(kind==='natural') nat+=f.ac; else if(kind==='deflection') defl+=f.ac; else if(kind==='armor') arm+=f.ac; else other+=f.ac; } if(!chargedPassive(i)){ atk+=f.atk||0; dmg+=f.dmg||0; speed+=f.speed||0; } });
   if(S.buffs&&S.buffs.shield>0) shd=Math.max(shd, 2);
   if(S.buffs&&S.buffs.magearmor>0) arm=Math.max(arm, 1);
   if(S.buffs&&S.buffs.barkskin>0) nat+=2;
@@ -464,7 +466,7 @@ function updateMori(dt){
   HERO.animate(m.model, clockT, moving?1:(curJob&&curJob.phase==='work'?0.3:0));
   if(curJob&&curJob.phase==='work'&&curJob.kind!=='build') m.model.userData.hero.limbs.armR.rotation.x=-1.2+Math.sin(clockT*10)*0.5;
   // status line
-  let st; if(S.blue) st='OFF · blue room 💤 (tap Wake Mori)'; else if(!atGuild()&&(!curJob||curJob.idle||curJob.kind==='gather')){ st='travelling with you'; } else if(curJob){ st=jobLabel(curJob)+(curJob.phase==='walk'?' — walking':curJob.phase==='wait'?' — waiting':' — working'); } else st='thinking about the town…';
+  let st; if(S.blue) st='OFF · blue room 💤 (tap Wake Mori)'; else if(curJob&&!curJob.idle){ st=jobLabel(curJob)+(curJob.phase==='walk'?' — walking':curJob.phase==='wait'?' — waiting':' — working'); } else if(!atGuild()){ st='travelling with you'; } else st='thinking about the town…';
   $('moriStatus').textContent=st+(jobs.length?' · '+jobs.length+' queued':''); $('moriBar').style.width=(curJob&&curJob.phase==='work'?Math.min(100,curJob.t/curJob.dur*100):0)+'%';
   const mline=$('moriLine'); if(mline) mline.style.visibility=mode==='dungeon'?'hidden':'visible';
 }
@@ -657,16 +659,20 @@ function useShieldCharge(it){ if(!it) return;
   const left=it.chargesLeft!=null?it.chargesLeft:(it.charges||0); if(left<=0){ log(it.name+' has no charges left.'); return; }
   it.chargesLeft=left-1; if(!S.buffs) S.buffs={}; 
   const spells=(it.spells||[]).join(' ')+' '+(it.name||'');
+  applyItemFx(it, 60);
   if(/shield/i.test(spells)){ S.buffs.shield=Math.max(S.buffs.shield||0, 60); log(it.name+' — Shield. +2 shield bonus for one minute. It does not stack with a shield you already carry. '+it.chargesLeft+' charge'+(it.chargesLeft===1?'':'s')+' left.'); }
-  else { applyItemFx(it, 60); log(it.name+' spends a charge. '+it.chargesLeft+' left.'); }
+  else log(it.name+' spends a charge. '+it.chargesLeft+' left.');
   save(); renderBag(); }
 function applyItemFx(it, dur){
   const f=(it&&it.fx)||{}; if(!S.buffs) S.buffs={};
   const spells=((it&&it.spells)||[]).join(' ').toLowerCase()+' '+String(it&&it.name||'').toLowerCase();
   const haste=/haste/.test(spells);
-  if(f.speed&&!haste) S.buffs.expeditious=Math.max(S.buffs.expeditious||0, dur||120);
-  if(/longstrider/.test(spells)) S.buffs.longstrider=Math.max(S.buffs.longstrider||0, dur||120);
-  if(/cat.?s grace/.test(spells)||f.ac&&/cat/.test(spells)) S.buffs.cats=Math.max(S.buffs.cats||0, dur||120);
+  const long=/longstrider/.test(spells);
+  const cats=/cat.?s grace/.test(spells);
+  if(/shield/.test(spells)&&!/shield of faith/.test(spells)) S.buffs.shield=Math.max(S.buffs.shield||0, dur||60);
+  if(f.speed&&!haste&&!long) S.buffs.expeditious=Math.max(S.buffs.expeditious||0, dur||120);
+  if(long) S.buffs.longstrider=Math.max(S.buffs.longstrider||0, dur||120);
+  if(cats) S.buffs.cats=Math.max(S.buffs.cats||0, dur||120);
   if(haste) S.buffs.haste=Math.max(S.buffs.haste||0, dur||60);
   if(/bull/.test(spells)) S.buffs.bulls=Math.max(S.buffs.bulls||0, dur||120);
   if(/barkskin/.test(spells)) S.buffs.barkskin=Math.max(S.buffs.barkskin||0, dur||120);
@@ -681,12 +687,12 @@ function applyItemFx(it, dur){
     S.hp=Math.min(stats().maxHp, S.hp+n);
     if(window.showRoll) showRoll(n, (it&&it.name||'Cure')+': healed '+expr+' = '+n, '');
   }
-  if(/\blight\b/.test(spells)&&!/cure light/.test(spells)) S.buffs.light=Math.max(S.buffs.light||0, dur||600);
+  if((it&&it.spells||[]).some(n=>/^light$/i.test(n))||(/\blight\b/.test(String(it&&it.name||'').toLowerCase())&&!/cure light/.test(String(it&&it.name||'').toLowerCase()))) S.buffs.light=Math.max(S.buffs.light||0, dur||600);
   if(/darkvision/.test(spells)) S.buffs.darkvision=Math.max(S.buffs.darkvision||0, dur||600);
   if(/\bjump\b/.test(spells)) S.buffs.jump=Math.max(S.buffs.jump||0, dur||60);
   if(/feather.?fall/.test(spells)) S.buffs.featherfall=Math.max(S.buffs.featherfall||0, dur||60);
   if(f.atk&&!/bull|haste|bless|magic weapon|true strike/.test(spells)) S.buffs.atk=Math.max(S.buffs.atk||0, dur||120);
-  if(f.ac&&!/barkskin|mage armor|shield/.test(spells)) S.buffs.ac=Math.max(S.buffs.ac||0, dur||120);
+  if(f.ac&&!cats&&!/barkskin|mage armor|shield/.test(spells)) S.buffs.ac=Math.max(S.buffs.ac||0, dur||120);
 }
 function askSwap(it, worn){
   const h='<h3>Swap for</h3><p>'+it.name+' needs a slot that is full. Choose which worn item it replaces, or leave it in the bag.</p><div class="row">'+worn.map((w,i)=>'<button data-swap="'+i+'">Swap for '+(w.name||'item')+'</button>').join('')+'<button id="swapKeep">Keep in the bag</button></div>';
@@ -988,12 +994,13 @@ function clearStreaks(){
 function letGo(id, how){
   const it=S.inv.find(i=>i.id===id);
   if(!it||!window.EFFECTS) return;
-  const yes=how==='sell'||confirm((how==='bin'?'Destroy ':'Drop ')+it.name+'? This cannot be undone.');
+  const yes=how==='sell'||confirm((how==='bin'?'Destroy ':'Drop ')+it.name+'? This places it on the ground.');
   const r=EFFECTS.dispose(S.inv, id, how==='bin'?'destroy':how, yes);
   if(!r.ok) return;
   if(r.gold) S.gold+=r.gold;
+  if(how==='drop'&&window.TRACK) TRACK.dropToGround(S, r.item, curRegion(), player.pos.x, player.pos.z);
   syncAura();
-  log(how==='sell'?('Sold '+r.item.name+' for '+r.gold+' gold.'):(how==='bin'?'Destroyed ':'Dropped ')+r.item.name+'.');
+  log(how==='sell'?('Sold '+r.item.name+' for '+r.gold+' gold.'):(how==='bin'?'Destroyed ':'Dropped ')+r.item.name+(how==='drop'?' on the ground.':'.'));
   save(); renderBag();
 }
 function releaseBag(){
@@ -1007,12 +1014,30 @@ function releaseBag(){
   document.querySelectorAll('#bagBody .barRow, #bagBody .bagName, #bagBody .barDrag').forEach(el=>el.remove());
   barDrag=null;
 }
-function togglePanel(id){ if(id!=='seedP') closeGlobe(); const p=$(id); const next=window.SHEETS?SHEETS.openOne(p.classList.contains('open')?id:null, id):(p.classList.contains('open')?null:id); if(id!=='bagP'||!next) releaseBag(); document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open')); if(next){ p.classList.add('open'); if(id==='jobsP') renderJobs(); if(id==='bagP') renderBag(); if(id==='beatP') renderBeat(); if(id==='talkP'){ updBrain(); if(!$('chatLog').children.length) addChat('mo',ENG.talk('')); } if(id==='questP') renderQuests(); if(id==='loreP') renderLore(); if(id==='memP') renderMemory(); if(id==='personaP') renderPersona(); } if(id==='talkP'&&!next) endNpc(true); }
+function togglePanel(id){ if(id!=='seedP') closeGlobe(); const p=$(id); const next=window.SHEETS?SHEETS.openOne(p.classList.contains('open')?id:null, id):(p.classList.contains('open')?null:id); if(id!=='bagP'||!next) releaseBag(); document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open')); if(next){ p.classList.add('open'); if(id==='jobsP') renderJobs(); if(id==='bagP') renderBag(); if(id==='beatP') renderBeat(); if(id==='talkP'){ updBrain(); if(!$('chatLog').children.length) addChat('mo',ENG.talk('')); } if(id==='questP') renderQuests(); if(id==='loreP') renderLore(); if(id==='memP') renderMemory(); if(id==='personaP') renderPersona(); if(id==='bugP') renderBugBox(); } if(id==='talkP'&&!next) endNpc(true); }
+function renderBugBox(){
+  const body=$('bugBody'); if(!body||!window.BUGBOX) return;
+  const box=BUGBOX.ensure(S);
+  const region=(PL.regionInfo(curRegion())||{}).name||String(curRegion());
+  let h='<p class="small">Notes stay in this save. Copy, export JSON, or open a prefilled issue. Nothing is sent from this page.</p>';
+  h+='<div class="row"><button type="button" data-bugkind="bug">Bug</button><button type="button" data-bugkind="idea">Suggestion</button></div>';
+  h+='<textarea id="bugText" rows="4" style="width:100%;background:#000a;color:#fff;border:1px solid #fff3;border-radius:8px;padding:6px"></textarea>';
+  h+='<div class="row"><button type="button" class="pri" id="bugSend">Save note</button><button type="button" id="bugCopy">Copy</button><button type="button" id="bugExport">Export JSON</button><a id="bugIssue" href="#" target="_blank" rel="noopener">GitHub issue</a></div>';
+  h+='<div class="sec">Feed</div>'+(box.notes.length?box.notes.map(n=>'<div class="qrow"><b>'+n.kind+'</b> · '+n.source+' · '+n.region+'<div>'+n.text+'</div><div class="small">'+Number(n.x||0).toFixed(1)+', '+Number(n.z||0).toFixed(1)+' · '+n.build+'</div></div>').join(''):'<p class="small">No notes yet.</p>');
+  body.innerHTML=h;
+  let kind='bug';
+  body.querySelectorAll('[data-bugkind]').forEach(b=>b.onclick=()=>{ kind=b.dataset.bugkind; });
+  const send=$('bugSend'); if(send) send.onclick=()=>{ const text=($('bugText')&&$('bugText').value)||''; if(!text.trim()){ log('Write a note first.'); return; } const row=BUGBOX.submit(S, {kind:kind, text:text, region:region, x:player.pos.x, z:player.pos.z, build:window.MORI_BUILD||'batch10'}); const a=$('bugIssue'); if(a) a.href=BUGBOX.issueUrl(row); save(); renderBugBox(); };
+  const copy=$('bugCopy'); if(copy) copy.onclick=()=>{ const t=BUGBOX.copyText(S); if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t); log('Bug box notes copied.'); };
+  const exp=$('bugExport'); if(exp) exp.onclick=()=>{ const blob=BUGBOX.exportJSON(S); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([blob],{type:'application/json'})); a.download='mori-bugbox.json'; a.click(); };
+  const last=box.notes[0]; const link=$('bugIssue'); if(link&&last) link.href=BUGBOX.issueUrl(last);
+}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ if(b.dataset.close==='bagP') releaseBag(); $(b.dataset.close).classList.remove('open'); if(b.dataset.close==='talkP') endNpc(true); });
 $('bJobs').onclick=()=>togglePanel('jobsP'); $('bBag').onclick=()=>togglePanel('bagP'); $('bTalk').onclick=()=>{ if($('talkP').classList.contains('open')&&!chatNpc){ togglePanel('talkP'); return; } openMoriChat(); }; $('bQuests').onclick=()=>togglePanel('questP'); $('bLore').onclick=()=>togglePanel('loreP'); $('bMem').onclick=()=>togglePanel('memP'); $('bPersona').onclick=()=>togglePanel('personaP'); $('bBeat').onclick=()=>togglePanel('beatP');
 if($('bElder')) $('bElder').onclick=()=>openVillage('elderP');
 if($('bFlagship')) $('bFlagship').onclick=()=>toggleFlagship();
 if($('bBoard')) $('bBoard').onclick=()=>openVillage('boardP');
+if($('bBug')) $('bBug').onclick=()=>togglePanel('bugP');
 if($('bRep')) $('bRep').onclick=()=>openVillage('repP');
 function townKey(){ return atGuild()?'guild':String(curRegion()); }
 function openVillage(id){ togglePanel(id); renderVillage(id); }
@@ -1021,12 +1046,16 @@ function renderVillage(id){
   const key=townKey(), hall=atGuild();
   if(id==='elderP'&&$('elderBody')){ $('elderBody').innerHTML=VILLAGE.elderHTML(S, key, hall); bindVillage($('elderBody')); }
   if(id==='boardP'&&$('boardBody')){ $('boardBody').innerHTML=VILLAGE.boardHTML(S, key, hall); bindVillage($('boardBody')); }
-  if(id==='repP'&&$('repBody')) $('repBody').innerHTML=VILLAGE.repHTML(S);
+  if(id==='repP'&&$('repBody')) $('repBody').innerHTML=VILLAGE.repHTML(S, key);
+  if(id==='bugP'&&$('bugBody')) renderBugBox();
 }
 function bindVillage(root){
   root.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>{ const r=VILLAGE.sell(S, townKey(), b.dataset.sell, 1); log(r.ok?'Sold 1 '+b.dataset.sell.replace(/_/g,' ')+' to the stockpile for '+r.paid+' gold.':'The town cannot take that. '+(r.why||'')); save(); renderVillage('elderP'); });
+  root.querySelectorAll('[data-sellpage]').forEach(b=>b.onclick=()=>{ if(!S.village) S.village={}; S.village.sellPage=+b.dataset.sellpage||0; renderVillage('elderP'); });
+  root.querySelectorAll('[data-recover]').forEach(b=>b.onclick=()=>{ const poster=(S.track&&S.track.posters||[]).find(p=>p.id===b.dataset.recover); const item=poster&&(S.inv||[]).find(it=>it.id===poster.itemId); const r=window.THEFT?THEFT.recover(S, b.dataset.recover, item, 'you'):{ok:false, why:'no theft loop'}; if(r.ok){ if(item) S.inv=S.inv.filter(it=>it!==item); S.gold=(S.gold||0)+(r.paid||0); log(r.exposed?'The town sees through the recovery. Regard falls.':'You return the goods and take '+r.paid+' gold.'); } else log(r.why||'That recovery is not ready.'); save(); renderVillage('boardP'); });
+  root.querySelectorAll('[data-hire]').forEach(b=>b.onclick=()=>{ const r=window.THEFT?THEFT.hire(S, townKey(), b.dataset.hire):{ok:false}; log(r.ok?r.note:(r.why||'No hire')); save(); renderVillage('boardP'); });
   root.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>{ const r=VILLAGE.craft(S, b.dataset.craft); if(r.ok&&window.SKILLS) SKILLS.use(S,'crafting','smithing',1); log(r.ok?(r.note||('Made '+r.name+'.')):(r.why||'That did not make.')); save(); renderVillage('elderP'); });
-  root.querySelectorAll('[data-contract]').forEach(b=>b.onclick=()=>{ const r=VILLAGE.deliver(S, b.dataset.contract); log(r.ok?'Contract is now '+r.stage+' ('+r.done+').':(r.why||'not yet')); save(); renderVillage('boardP'); });
+  root.querySelectorAll('[data-contract]').forEach(b=>b.onclick=()=>{ const r=VILLAGE.deliver(S, b.dataset.contract); log(r.ok?'Contract is now '+(r.stage==='board'?'posted':r.stage)+' ('+r.done+')'+(r.reward?' · '+r.reward+' gold':'' )+'.':(r.why||'not yet')); save(); renderVillage('boardP'); });
   root.querySelectorAll('[data-mix]').forEach(b=>b.onclick=()=>{ if(!window.RECIPES) return; const app=(root.querySelector('#alembic')||{}).value||'mortar'; const ids=Object.keys(S.reag||{}).filter(k=>(S.reag[k]|0)>0&&RECIPES.REAGENTS[k]).slice(0,4); if(ids.length<2){ log('Alchemy Mix needs two gathered reagents the pot knows (chamomile, mint, troll blood, honey, marrow, bone, hide, scales, alcohol). You have '+ids.length+'.'); return; } const r=RECIPES.combine(S.reag, ids, {apparatus:app, skill:(S.alchemy&&S.alchemy.mix)|0, known:S.alchemy&&S.alchemy.known}); if(r.ok&&r.item){ for(let i=0;i<(r.yield||1);i++) addItem(Object.assign({}, r.item)); } log(r.ok?(r.name+' · '+(r.shown.length?r.shown.join(', '):'effects still hidden')+' · '+r.era):(r.why||'The mix did not take.')); save(); renderVillage('elderP'); });
   root.querySelectorAll('[data-distill]').forEach(b=>b.onclick=()=>{ if(!window.RECIPES) return; const app=(root.querySelector('#alembic')||{}).value||'distillery'; const r=RECIPES.distill(S.reag, app); log(r.ok?'Distilled '+r.qty+' '+r.name+'.':r.why); save(); renderVillage('elderP'); });
   root.querySelectorAll('[data-taste]').forEach(b=>b.onclick=()=>{ const r=RECIPES.taste(S, b.dataset.taste); log(r.ok?(r.learned?'You taste '+r.learned+'. ('+r.era+')':'You already know what this '+r.era.toLowerCase()+' can tell you.'):r.why); save(); renderVillage('elderP'); });
@@ -1074,7 +1103,7 @@ const keys={};
 addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA') return; keys[e.code]=true;
   if(e.code==='KeyE') interact(); if(e.code==='Space'){ e.preventDefault(); attack(); } if(e.code==='KeyQ') useHotbar('potion'); if(e.code==='KeyR') useHotbar('bandage'); if(e.code==='KeyT') useHotbar('salve');
   if(window.HOTBAR){ const slot=HOTBAR.keyIndex(e.code); if(slot>=0){ e.preventDefault(); useSlot(slot); } const pg=HOTBAR.pageKey(e.code); if(pg){ e.preventDefault(); turnBar(pg); } }
-  if(e.code==='KeyJ') togglePanel('jobsP'); if(e.code==='KeyL') togglePanel('questP'); if(e.code==='KeyB') togglePanel('bagP'); if(e.code==='KeyH') openCreator(); if(e.code==='KeyM'||e.code==='KeyG'){ globeOpen?closeGlobe():openGlobe(); } if(e.code==='Escape'){ closeModal(); if(crOpen) closeCreator(); closeGlobe(); } });
+  if(e.code==='KeyJ') togglePanel('jobsP'); if(e.code==='KeyL') togglePanel('questP'); if(e.code==='KeyB') togglePanel('bagP'); if(e.code==='KeyH') openCreator(); if(e.code==='KeyM'||e.code==='KeyG'){ globeOpen?closeGlobe():openGlobe(); } if(e.code==='Escape'){ closeModal(); if(crOpen) closeCreator(); closeGlobe(); closeSheets(); } });
 addEventListener('keyup',e=>{ keys[e.code]=false; });
 let camYaw=S.player.yaw||0, camPitch=0.42, camDist=9;
 const joy={id:null, x:0, y:0, cx:0, cy:0}; const pts=new Map(); let pinch0=0;
@@ -1219,11 +1248,16 @@ function regionTargets(){ return SW.F.targets.map(t=>Object.assign({},t,{act:()=
 function regionAct(t){ if(t.kind==='globe') openGlobe(); else if(t.kind==='portal') ridePortal(t.dest); else if(t.kind==='hive') takeHive(t); else if(t.kind==='dungeon') enterDungeon({name:t.name, lvl:t.lvl, ret:t.over&&SW.F.overtier?{x:SW.F.overtier&&SW.F.targets.filter(q=>q.over)[0].x, z:SW.F.targets.filter(q=>q.over)[0].z}:SW.F.barrow});
   else if(t.kind==='city') cityModal(t.city); else if(t.kind==='village') log('Villagers wave. '+PL.regionInfo(curRegion()).name+' has roads and homes now — one more seed job and it could become a city-state.');
   else if(t.kind==='void') { log('▦ The void hums. Nothing here is programmed yet. Queue a seed job on the globe.'); openGlobe(); }
-  else if(t.kind==='farm'){ if(!S.reag) S.reag={}; const crop=String(t.label||'crop').replace(/^🌾\s*/,'').split(' · ')[0]||'reed-cane'; S.reag.reed_cane=(S.reag.reed_cane||0)+(/reed/i.test(crop)?1:0); S.life=(S.life||0)+1; townHelp('farm'); log('You work the '+crop+' plot. The town stores a share, and you keep +1 Life.'); save(); }
-  else if(t.kind==='dock'){ townHelp('dock'); log('The dock clerk logs your visit. Boats can tie here. The pier sits on the living shoreline.'); save(); }
-  else if(t.kind==='yard'){ townHelp('yard'); if(window.SHIPS){ if(!S.ship) S.ship=SHIPS.starter(); log('The shipyard looks over your '+S.ship.hull+' hull. Parts on the rack: '+SHIPS.yard('ocean').join(', ')+'.'); } else log('The shipyard is open. Hulls and spars wait on the slips.'); save(); }
-  else if(t.kind==='camp'){ townHelp('camp'); log('The brush-kin camp shares a dry seat and a little trail food.'); S.hp=Math.min(stats().maxHp, S.hp+2); save(); }
-  else if(t.kind==='spent') log('That hive is already spent. It will fill again in time.'); }
+  else if(t.kind==='farm'){ if(!helpReady('farm', t)){ log('This plot was just worked. Come back after it recovers.'); return; } if(!S.reag) S.reag={}; const crop=String(t.label||'crop').replace(/^🌾\s*/,'').split(' · ')[0]||'reed-cane'; const rid=crop.replace(/-/g,'_'); S.reag[rid]=(S.reag[rid]||0)+1; S.life=(S.life||0)+1; townHelp('farm'); markHelp('farm', t); log('You work the '+crop+' plot. You keep +1 '+crop+' and +1 Life.'); save(); }
+  else if(t.kind==='dock'){ if(!helpReady('dock', t)){ log('The dock clerk already logged this visit. Come back later.'); return; } townHelp('dock'); markHelp('dock', t); log('The dock clerk logs your visit. Boats can tie here. The pier sits on the living shoreline.'); save(); }
+  else if(t.kind==='yard'){ if(!helpReady('yard', t)){ log('The shipyard already looked over your hull this watch.'); return; } townHelp('yard'); markHelp('yard', t); if(window.SHIPS){ if(!S.ship) S.ship=SHIPS.starter(); log('The shipyard looks over your '+S.ship.hull+' hull. Parts on the rack: '+SHIPS.yard('ocean').join(', ')+'.'); } else log('The shipyard is open. Hulls and spars wait on the slips.'); save(); }
+  else if(t.kind==='camp'){ if(!helpReady('camp', t)){ log('The brush-kin camp already shared trail food. Rest a while.'); return; } townHelp('camp'); markHelp('camp', t); log('The brush-kin camp shares a dry seat and a little trail food.'); S.hp=Math.min(stats().maxHp, S.hp+2); save(); }
+  else if(t.kind==='spent') log('That hive is already spent. It will fill again in time.');
+  else if(t.kind==='barrel') takeBarrelAct(t);
+  else if(t.kind==='ground') takeGroundAct(t); }
+function helpKey(kind, t){ return curRegion()+':'+kind+':'+Math.round((t&&t.x)||0)+':'+Math.round((t&&t.z)||0); }
+function helpReady(kind, t){ if(!S.helpCd) S.helpCd={}; const until=S.helpCd[helpKey(kind,t)]||0; return (S.clock||0)>=until; }
+function markHelp(kind, t){ if(!S.helpCd) S.helpCd={}; S.helpCd[helpKey(kind,t)]=(S.clock||0)+90; }
 function townHelp(kind){ const id=curRegion(); if(!S.towns) S.towns={}; if(!S.towns[id]&&window.TOWNBASE) S.towns[id]=TOWNBASE.freshTown(id); if(S.towns[id]&&window.TOWNBASE) TOWNBASE.help(S.towns[id], kind); }
 function ridePortal(id){ const fade=$('roadFade'); if(fade) fade.classList.add('on'); const wait=window.PORTALS?Math.min(400, PORTALS.FADE_MS):300;
   setTimeout(()=>{ travelTo(id); save(); setTimeout(()=>{ if(fade) fade.classList.remove('on'); }, window.PORTALS?PORTALS.FADE_MS:700); }, wait); }
@@ -1235,7 +1269,18 @@ function takeHive(t){ if(!S.reag) S.reag={}; S.reag.royal_honey=(S.reag.royal_ho
   S.spentHives[curRegion()+':'+Math.round(t.x)+':'+Math.round(t.z)]=1;
   save(); }
 function sitOn(t){ if(!t.sit){ log((t.verb||'Use')+': '+t.name+'. '+(t.flavor||'')); return; } player.sit={x:t.x,z:t.z,name:t.name}; player.pos.x=t.x; player.pos.z=t.z; log(t.name+'. '+(t.flavor||'')); }
-function worldTargets(){ const furn=(window.FURNITURE&&atGuild())?FURNITURE.targets('guild').map(t=>Object.assign({prio:40},t,{act:()=>sitOn(t)})):[]; const ship=(S.mode==='seedfall'&&window.SEEDFALL)?SEEDFALL.targets(S).map(t=>Object.assign({},t,{act:()=>shipAct(t)})):[]; const g=GATHERING.targets().map(t=>Object.assign({prio:/Skin the /.test(t.label||'')?10:40, kind:/Skin the /.test(t.label||'')?'carcass':'node'}, t)); const npc=NPCS.targets().map(t=>Object.assign({prio:70, kind:'talk'}, t)); const clan=(CLAN.targets()||[]).map(t=>Object.assign({prio:t.purge?60:75}, t)); return g.concat(resourceTargets(), npc, clan, furn, ship, baseWorldTargets()); }
+function worldTargets(){ const furn=(window.FURNITURE&&atGuild())?FURNITURE.targets('guild').map(t=>Object.assign({prio:40},t,{act:()=>sitOn(t)})):[]; const ship=(S.mode==='seedfall'&&window.SEEDFALL)?SEEDFALL.targets(S).map(t=>Object.assign({},t,{act:()=>shipAct(t)})):[]; const g=GATHERING.targets().map(t=>Object.assign({prio:/Skin the |Collect parts|Harvest the |Gather bones|Scoop the /.test(t.label||'')?10:40, kind:/Skin the |Collect parts|Harvest the |Gather bones|Scoop the /.test(t.label||'')?'carcass':'node'}, t)); const npc=NPCS.targets().map(t=>Object.assign({prio:70, kind:'talk'}, t)); const clan=(CLAN.targets()||[]).map(t=>Object.assign({prio:t.purge?60:75}, t)); return g.concat(resourceTargets(), npc, clan, furn, ship, propTargets(), baseWorldTargets()); }
+function propTargets(){
+  const out=[];
+  if(!window.TRACK||atGuild()) return out;
+  ((S.track&&S.track.barrels&&S.track.barrels[String(curRegion())])||[]).forEach(b=>{
+    out.push({x:b.x, z:b.z, r:2.2, prio:55, kind:'barrel', barrelId:b.id, label:b.empty?'Empty barrel':(b.owner?'Owned crate':'Loose barrel')});
+  });
+  ((S.track&&S.track.ground&&S.track.ground[String(curRegion())])||[]).forEach(g=>{
+    out.push({x:g.x, z:g.z, r:2, prio:60, kind:'ground', itemId:g.id, label:'Pick up '+(g.item&&g.item.name||'item')});
+  });
+  return out;
+}
 function resourceTargets(){ return nodes.filter(n=>n.ready&&n.rid&&window.ORES&&ORES.kind(n.rid)).map(n=>({x:n.x,z:n.z,r:2.6,label:ORES.prompt(n.rid),tip:ORES.tip(n.rid),act:()=>gatherNode(n)})); }
 function gatherNode(n){ if(!n||!n.ready) return; const q=YIELD()+(n.type==='ore'&&S.outpost.goldPick?1:0); n.ready=false; n.depleted=true; n.crown.visible=false; n.stump.visible=true; if(n.label) n.label.visible=false; n.regrow=40; curTarget=null;
   if(n.rid&&window.ORES&&ORES.kind(n.rid)){ if(!S.reag) S.reag={}; S.reag[n.rid]=(S.reag[n.rid]||0)+q; if(window.SKILLS) SKILLS.use(S,'gathering','mining',1); log(ORES.gatherLine(n.rid, q, n.place, 'You')); return; }
@@ -1388,8 +1433,8 @@ function updatePlayer(dt){
     const c=comps[i];
     const dx=p.x-c.pos.x, dz=p.z-c.pos.z, d=Math.hypot(dx,dz);
     c.pos.x=p.x; c.pos.z=p.z; c.hp=p.hp; c.max=p.max; c.cd=p.cd; c.healCd=p.healCd; c.buffCd=p.buffCd; c.spellCd=p.spellCd; c.bless=p.bless; c.target=p.target; c.stuck=p.stuck||0;
-    if(mode==='world'){ const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>6){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); c.pos.x=slot.x; c.pos.z=slot.z; p.x=slot.x; p.z=slot.z; } }
-    else if(mode==='dungeon'&&dun&&dun.walk&&window.CREW&&CREW.closeGap){ const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>6){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); const step=CREW.closeGap(c.pos, slot, dun.walk, 4); c.pos.x=step.x; c.pos.z=step.z; p.x=step.x; p.z=step.z; } }
+    if(mode==='world'){ const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>5){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); const step=window.CREW&&CREW.closeGap?CREW.closeGap(c.pos, slot, (x,z)=>true, 3.2):slot; c.pos.x=step.x; c.pos.z=step.z; p.x=step.x; p.z=step.z; } }
+    else if(mode==='dungeon'&&dun&&dun.walk){ dungeonMove(c.pos, c.pos.x, c.pos.z, 0.35); p.x=c.pos.x; p.z=c.pos.z; const lag=Math.hypot(c.pos.x-player.pos.x, c.pos.z-player.pos.z); if(lag>5&&window.CREW&&CREW.closeGap){ const slot=CREW.followSlot({x:player.pos.x,z:player.pos.z}, i); const step=CREW.closeGap(c.pos, slot, dun.walk, 3.2); c.pos.x=step.x; c.pos.z=step.z; p.x=step.x; p.z=step.z; } }
     c.pos.y=mode==='world'?groundY(c.pos.x,c.pos.z):0;
     c.model.position.copy(c.pos);
     if(d>0.02) c.model.rotation.y=lerpAngle(c.model.rotation.y, Math.atan2(dx,dz), Math.min(1,dt*10));
@@ -1482,7 +1527,7 @@ function enterDungeon(o){ o=o&&o.ret?o:null;
     const fl=new T.Mesh(new T.ConeGeometry(0.3,0.8,7), new T.MeshStandardMaterial({color:'#ff9a3c', emissive:'#ff7a1a', emissiveIntensity:2})); fl.position.y=0.45; fire.add(fl);
     if(window.MT&&MT.on){ const a=MT.sprite('flame_fire',0.95,1.3), b=MT.sprite('flame_fire',0.6,0.85); if(a&&b){ fl.material.visible=false; a.position.y=-0.4; b.position.set(0.18,-0.4,0.1); fl.add(a,b); } } // Mori Templates: filmed flames
     const pl=new T.PointLight('#ffae5a',6,9); pl.position.y=1.0; fire.add(pl); fire.position.set(cx,0,cz); dun.scene.add(fire); const camp={x:cx,z:cz,g:fire,flame:fl,light:pl}; dun.camps.push(camp); if(!dun.camp) dun.camp=camp; });
-  if(resume){ const down=mobs.filter(m=>!m.alive).length; setTimeout(()=>log('You return to '+dunName+'. '+down+' foes are already down and '+DS.open.length+' chests already open — your progress was kept.'+(DS.rested?'':' The campfires along the way are still unused.')),60); }
+  if(resume){ const down=mobs.filter(m=>!m.alive).length; const opened=DS.open.length; setTimeout(()=>log('You return to '+dunName+'. '+down+' foes are already down and '+opened+(opened===1?' chest is already open':' chests are already open')+' — your progress was kept.'+(DS.rested?'':' The campfires along the way are still unused.')),60); }
   scene.remove(player.model); dun.scene.add(player.model); comps.forEach((c,i)=>{ scene.remove(c.model); dun.scene.add(c.model); c.pos.set(dun.start[0]-1+i,0,dun.start[1]+1); });
   player.pos.set(dun.start[0],0,dun.start[1]); player.face=Math.PI; camYaw=0; trail.length=0;
   if(!renderer.shadowMap.enabled) dun.lights.forEach(l=>l.castShadow=false);
@@ -1535,7 +1580,7 @@ function killMob(best, inDun){ best.alive=false;
   if(window.CODEX){ if(!S.codex) S.codex=CODEX.fresh(); CODEX.discover(S.codex, best.m.kind||best.kind); }
   if(window.LEGEND&&best.m&&best.m.parts){ const tale=LEGEND.onKill(S, best.m, atGuild()?'guild':String(curRegion()), (S.village&&S.village.day)|0); if(tale.rumor) log(tale.rumor.text); }
   if(inDun){ dunSaveState(); S.larpy+=best.m.boss?3:0; if(best.room>=0&&!mobs.some(m=>m.alive&&m.room===best.room)){ QUESTS.event('room',best.room); noteRoomClear(dun&&dun.rooms[best.room]&&dun.rooms[best.room].name); } } const parts=GATHERING.partsFor(best.m).map(q=>GATHERING.R[q[0]].name).filter((v,i,a)=>a.indexOf(v)===i);
-  log(best.m.name+' destroyed! +'+g+' gold'+(best.m.boss?' +3 LARPy — the boss chest unlocks and a portal opens.':'')+(GATHERING.skinLine?GATHERING.skinLine(parts):(' · 🔪 Skin the carcass (E): '+parts.join(', ')))); }
+  log(best.m.name+' destroyed! +'+g+' gold'+(best.m.boss?' +3 LARPy — the boss chest unlocks and a portal opens.':'')+(GATHERING.skinLine?GATHERING.skinLine(parts, best.m):(' · 🔪 Skin the carcass (E): '+parts.join(', ')))); }
 // shared SRD attack roll for any foe that reaches you (dungeon mobs and overworld critters)
 function foeAttack(mb){ const st=stats(); if(S.buffs.halt>0&&mb.m.type==='undead'){ showRoll('✋',mb.m.name+' is held by Halt Undead','foe'); return; } const r=SRD.d20(), tot=r+mb.m.atk;
   if(r===20||(r!==1&&tot>=st.ac)){ let dm=Math.max(1,SRD.dice(mb.m.dmg)+mb.m.dmgBonus); if(S.buffs&&S.buffs.ease>0) dm=Math.max(1, dm-1); if(S.buffs&&S.buffs.calm>0&&mb.m.type==='undead') dm=Math.max(1, dm-1); S.hp-=dm; if(window.STATIONS){ const ar=S.inv.find(i=>i.equipped&&(i.kind==='armor'||i.kind==='shield')); if(ar) STATIONS.wearItem(ar,1); } const why=(mb.raid?(mb.cause||'Beast raid')+' — ':'')+mb.m.name+' hits you for '+dm+' ('+Math.max(0,Math.round(S.hp))+'/'+st.maxHp+' HP)'; log('⚔ '+why); showRoll(r,why+' · d20 '+r+'+'+mb.m.atk+' = '+tot+' vs AC '+st.ac,'foe'); hud(); if(S.buffs&&mb.m&&/wraith|shadow|mummy|wight/.test(mb.m.kind||'')) S.buffs.dread=Math.max(S.buffs.dread||0, 20); if(S.hp<=0){ S.hp=0; zeroReturn(); } }
@@ -1576,8 +1621,9 @@ function setupCreator(){ crScene=new T.Scene(); crScene.background=new T.Color('
   crCam=new T.PerspectiveCamera(35,innerWidth/innerHeight,0.05,50); }
 function openCreator(){ if(mode==='dungeon'){ log('Finish the dungeon first.'); return; } if(!crScene) setupCreator(); crOpen=true; crEdit=charById(CH.sel); $('creator').classList.add('open'); document.body.classList.add('cr');
   document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open')); crFocus='head'; crYaw=0.35; crPitch=0.05; crDist=2.1; crRebuild(); crUI(); }
-function closeCreator(){ crOpen=false; $('creator').classList.remove('open'); document.body.classList.remove('cr'); }
-function crRebuild(){ if(crModel) crScene.remove(crModel); crModel=HERO.build(crEdit); crScene.add(crModel); }
+function disposeHero(g){ if(!g) return; g.traverse(o=>{ if(o.geometry&&o.geometry.dispose) o.geometry.dispose(); const mats=o.material?(Array.isArray(o.material)?o.material:[o.material]):[]; mats.forEach(m=>{ if(m&&m.dispose) m.dispose(); }); }); }
+function closeCreator(){ crOpen=false; $('creator').classList.remove('open'); document.body.classList.remove('cr'); if(crModel&&crScene){ crScene.remove(crModel); disposeHero(crModel); crModel=null; } }
+function crRebuild(){ if(crModel){ crScene.remove(crModel); disposeHero(crModel); } crModel=HERO.build(crEdit); crScene.add(crModel); }
 function selectChar(id){ crEdit=charById(id); crRebuild(); crUI(); }
 const SRD_CLASSES=['Barbarian','Bard','Cleric','Druid','Fighter','Monk','Paladin','Ranger','Rogue','Sorcerer','Wizard'];
 function clsLabel(c){ return HERO.RACES[c.race].label+(c.cls?' '+c.cls:'')+(c.flavor?' ('+c.flavor+')':''); }
@@ -1715,10 +1761,50 @@ function travelTo(id, quiet){ if(mode==='dungeon'||crOpen) return; id=+id; tfFin
   if(atGuild()) flushMori();
   closeGlobe(); save(); GATHERING.reset&&GATHERING.reset();
   if(!quiet&&!atGuild()) setTimeout(()=>{ if(curRegion()!==id) return; if(CLAN.isSister(id)) addChat('mo','this is havenwall. the purple stuff is the coilblight. '+CLAN.pct()+'% of the ground. press E on it to purge, or ask me to cleanse!'); else if(CLAN.isClan(id)) addChat('mo','gravenmoor! the demon clan lives here. legion is the smoke. be polite to the death of earth if you see it.'); else { const g=GATHERING.suggest(); if(g) addChat('mo',g); } },2600); }
+function persistBots(){
+  if(!window.NPCBOTS||!NPCBOTS.current()) return;
+  if(!S.bots) S.bots={};
+  const live=NPCBOTS.current();
+  const rid=(live.host&&live.host.region)!=null?live.host.region:curRegion();
+  S.bots[rid]=NPCBOTS.snapshot();
+}
 function spawnTownBots(){
   if(!window.NPCBOTS) return;
+  persistBots();
   if(mode!=='world'||atGuild()||stageOf(curRegion())<3){ NPCBOTS.leave(); return; }
-  NPCBOTS.enter({THREE:T, scene:SW.siteRoot||scene, frame:SW.F, seed:S.seed, region:curRegion(), heightAt:(x,z)=>SW.heightAt(x,z), count:8});
+  const saved=(S.bots&&S.bots[curRegion()])||null;
+  NPCBOTS.enter({THREE:T, scene:SW.siteRoot||scene, frame:SW.F, seed:S.seed, region:curRegion(), heightAt:(x,z)=>SW.heightAt(x,z), count:8, saved:saved, save:S, town:S.towns&&S.towns[curRegion()], day:(S.village&&S.village.day)||0});
+  placeTownProps();
+}
+function placeTownProps(){
+  if(!window.TRACK||atGuild()||stageOf(curRegion())<3) return;
+  const A=(SW.F&&SW.F.A)||{x:0,z:0};
+  TRACK.ensureBarrels(S, curRegion(), townKey(), [{x:A.x+6,z:A.z+4},{x:A.x-5,z:A.z+5},{x:A.x+3,z:A.z-6}]);
+}
+function takeBarrelAct(t){
+  if(!window.TRACK) return;
+  const hit=TRACK.takeBarrel(S, curRegion(), t.barrelId);
+  if(!hit.ok){ log('That barrel is empty.'); return; }
+  const item=hit.item;
+  const owned=!!hit.barrel.owner;
+  if(owned&&window.THEFT){
+    const bots=(window.NPCBOTS&&NPCBOTS.current()&&NPCBOTS.snapshot())||[];
+    const witnesses=bots.map(b=>({x:b.x,z:b.z,yaw:0}));
+    const res=THEFT.takeOwned(S, {item:item, owner:hit.barrel.owner, town:townKey(), region:curRegion(), x:t.x, z:t.z, day:(S.village&&S.village.day)||0, witnesses:witnesses, colliders:SW.F.colliders, thief:{x:player.pos.x,z:player.pos.z,yaw:player.face||0}, loc:{type:'bag'}});
+    item.thief='you';
+    addItem(item);
+    log(res.unnoticed?'You take the crate goods. Nobody seems to notice.':'Someone saw or remembers you at that crate. A reward poster may go up.');
+  } else {
+    addItem(item);
+    log('You take the loose crate goods. They had no owner tag.');
+  }
+  save();
+}
+function takeGroundAct(t){
+  if(!window.TRACK) return;
+  const it=TRACK.takeGround(S, curRegion(), t.itemId);
+  if(!it){ log('Nothing left there.'); return; }
+  addItem(it); log('You pick up '+it.name+'.'); save();
 }
 function refreshFrameAt(){ SW.setFrame(curRegion(), atGuild()); SW.update(player.pos.x,player.pos.z,999); spawnTownBots(); }
 function openGlobe(){ if(crOpen||mode==='dungeon') return; closeModal(); document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open'));
@@ -1926,7 +2012,7 @@ function step(dt){ if(S.mode==='seedfall'&&S.ship&&window.SEEDFALL) SEEDFALL.tic
     const bi=$('bInteract'); if(bi) bi.classList.toggle('hot',!!curTarget);
     return;
   }
-  if(mode==='flagship'){ curTarget=null; TS.pump(); return; }
+  if(mode==='flagship'){ curTarget=null; const bi=$('bInteract'); if(bi){ bi.classList.remove('hot'); bi.textContent=document.body.classList.contains('phone')?'E':'E · Interact'; } if(typeof lblT!=='undefined'&&lblT) lblT.style.display='none'; TS.pump(); return; }
   updatePlayer(dt); if(mode==='world') noteBridge(dt); GATHERING.update(dt); CLAN.update(dt); if(mode==='world'){ NPCS.update(dt); DREADLORD.update(dt); } npcWatch();
   if(mode==='dungeon') updateDungeon(dt); else { if(heavy.plan.world) SW.update(player.pos.x,player.pos.z, heavy.plan.chunk); if(heavy.plan.build) TF.update(dt,player.pos.x,player.pos.z); if(heavy.plan.world) IMPOSTORS.update(); townT-=dt; if(townT<=0){ townT=1; setTownVisible(atGuild()); } }
   // targets
@@ -2095,17 +2181,21 @@ ensureTablet(); applyWorn(); if(window.FURNITURE) FURNITURE.build(scene); if(pla
 setTimeout(()=>{ if(window.DICT&&DICT.load) DICT.load().catch(()=>{}); }, 600);
 voiceSetup(); $('npcBack').onclick=()=>{ endNpc(); openMoriChat(); };
 if(CLAN.site) refreshFrame(); // the first frame was built before the Clan / NPCs knew the player (no-op otherwise)
+if(typeof spawnTownBots==='function') spawnTownBots();
 addEventListener('resize',resize); resize(); hud(); updBrain();
 if(S.blue){ $('bBlue').textContent='☀ Wake Mori'; }
 setTownVisible(atGuild()); SW.update(player.pos.x,player.pos.z,999);
 (S.jobs||[]).forEach(j=>{ if(!j||!j.kind||!j.what) return; if(j.kind==='tf'&&!TF.KINDS[String(j.what).split('|')[0]]){ log('Dropped a broken terraform job from the save.'); return; } jobs.push({kind:j.kind,what:j.what,id:S.nid++}); });
-S.inv=(S.inv||[]).map(it=>{ if(it&&!it.id) it.id='i'+(S.nid++); if(window.LIFECYCLE) LIFECYCLE.prepare(it, S.nid); return it; });
+if(window.TRACK) TRACK.repairIds(S);
+S.inv=(S.inv||[]).map(it=>{ if(it&&!it.id) it.id=(window.TRACK?TRACK.alloc(S):('i'+(S.nid++))); if(window.LIFECYCLE) LIFECYCLE.prepare(it, S.nid); return it; });
+if(window.LIFECYCLE&&LIFECYCLE.wearFix) LIFECYCLE.wearFix(S.inv);
 if(!store.get(SAVE_KEY)) setTimeout(help,400);
 addEventListener('beforeunload',()=>{ if(window.__resetting) return; tfFinishCur(); save(); }); document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(window.__resetting) return; tfFinishCur(); if(window.IDLEBUILD) IDLEBUILD.stampSeen(); save(); } else { if(window.IDLEBUILD) IDLEBUILD.stampSeen(); } });
 if(S.mode==='seedfall'&&window.SEEDFALL){ try{ SEEDFALL.enter(scene, T, S, player, groundY); }catch(e){ console.error(e); } }
 requestAnimationFrame(frame);
 
 /* test hook */
+window.MORI_BUILD='batch10';
 window.__g={ castSpellFx, placeStructure, get PLOTS(){return PLOTS;}, get guildRoads(){return guildRoads;}, get S(){return S;}, get dun(){return dun;}, W, get target(){return curTarget&&curTarget.label;}, stats, get dl(){return DELROTH_LINES[delroth.line];}, get jobs(){return jobs;}, get cur(){return curJob;}, get mode(){return mode;}, get mobs(){return mobs;}, get chests(){return chests;}, built, player, mori, camera,
   step:(sec,dt)=>{ dt=dt||0.05; for(let t=0;t<sec;t+=dt){ updateSky(dt); step(dt); } hud(); render(dayNow); }, queueJob, acceptSuggestion, openCreator, closeCreator, selectChar, enterDungeon, leaveDungeon, attack, openChest, benchUI, craftItem, lootRoll, rarity, charLevel, dollShop, outpostShop, goBlue, wakeMori, renderBar, useSlot,
   setCam:(y,p,d)=>{ camYaw=y; camPitch=p; camDist=d; }, setCr:(y,p,d,f)=>{ crYaw=y; crPitch=p; crDist=d; crFocus=f; }, teleport:(x,z)=>{ player.pos.set(x,0,z); }, CRAFT, save,

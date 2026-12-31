@@ -23,12 +23,12 @@ button.on{background:var(--acc);color:#111;border-color:var(--acc)}
 #bottom button{background:var(--bg)}
 #brightLab{display:flex;align-items:center;gap:4px;font-size:12px;background:var(--bg);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:4px 8px}
 #bright{width:84px;accent-color:#a3ff12}
-#log{position:fixed;left:50%;transform:translateX(-50%);bottom:156px;max-width:min(560px,92vw);background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:6px 12px;text-align:center;z-index:4;pointer-events:none;transition:opacity .4s}
+#log{position:fixed;left:50%;transform:translateX(-50%);bottom:156px;max-width:min(420px,62vw);background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:6px 12px;text-align:center;z-index:4;pointer-events:none;transition:opacity .4s}
 #moriLine{position:fixed;left:8px;top:64px;max-width:min(330px,60vw);background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:6px 10px;z-index:4;font-size:12px}
-#buffRow{position:fixed;left:8px;top:108px;z-index:6;display:flex;flex-wrap:wrap;gap:4px;max-width:70vw}
+#buffRow{position:fixed;left:8px;top:168px;z-index:6;display:flex;flex-wrap:wrap;gap:4px;max-width:70vw}
 #buffRow button{min-height:28px;padding:2px 8px;font-size:11px;background:#14301c;border-color:#5dff7a;color:#d8ffe4}
 #sugg{margin-top:6px;display:none}#sugg button{padding:3px 8px;margin-right:4px}
-.panel{position:fixed;right:8px;top:64px;bottom:64px;width:min(340px,94vw);background:rgba(14,11,22,.94);border:1px solid var(--ln);border-radius:14px;z-index:6;display:none;flex-direction:column;overflow:hidden}
+.panel{position:fixed;right:8px;top:64px;bottom:88px;width:min(340px,94vw);background:rgba(14,11,22,.94);border:1px solid var(--ln);border-radius:14px;z-index:6;display:none;flex-direction:column;overflow:hidden}
 #tabletFace{background:radial-gradient(circle at 30% 20%, #3a2a55, #0c0810 70%);border:1px solid #6a5a88;color:#d7c6ff;min-height:72px;padding:10px;border-radius:12px;margin-bottom:8px}
 .panel.open{display:flex}.panel h3{margin:0;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;align-items:center;font-size:14px}
 #bagP.open{z-index:8}
@@ -51,7 +51,7 @@ input[type=text]{background:#000a;border:1px solid #fff3;color:#fff;border-radiu
 #roll.miss .die{background:#888}#roll.crit .die{background:#facc15}#roll.foe .die{background:#ff4d6d}
 #ctx{position:fixed;right:10px;bottom:70px;display:flex;flex-direction:column;gap:8px;z-index:5;align-items:flex-end}
 #ctx button{border-radius:999px;padding:10px 14px;background:var(--bg);font-weight:700}
-#ctx #bInteract{border-color:var(--acc);color:var(--acc);display:none}
+#ctx #bInteract{border-color:var(--acc);color:var(--acc);display:none;max-width:min(280px,42vw);white-space:normal;text-align:right}
 #joy{position:fixed;left:18px;bottom:78px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);z-index:5;display:none;touch-action:none}
 #joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(163,255,18,.45)}
 .touch #joy{display:block}
@@ -142,7 +142,7 @@ body.phone #ctx #bInteract{display:flex;opacity:.45}
 body.phone #ctx #bInteract.hot{opacity:1}
 #roadFade{position:fixed;inset:0;background:#0e0b16;opacity:0;pointer-events:none;transition:opacity .35s;z-index:40}
 #roadFade.on{opacity:1}
-#crewStance{position:fixed;z-index:4;left:8px;right:auto;top:168px;bottom:auto;display:flex;flex-direction:column;gap:4px}
+#crewStance{position:fixed;z-index:4;left:8px;right:auto;top:214px;bottom:auto;display:flex;flex-direction:column;gap:4px}
 #crewStance button{min-height:36px;padding:4px 8px;font-size:12px;opacity:.72}
 #crewStance button.on{opacity:1;outline:2px solid #a3ff12}
 body:has(.panel.open) #crewStance,body.menu #crewStance{display:none}
@@ -243,7 +243,7 @@ body.phone #turnHint button{min-height:48px;min-width:48px}
 <div id="bottom">
   <div id="sheetTabs"></div>
   <button id="bHero">🧬 HeroLock</button><button id="bJobs">🔨 Mori's Jobs</button><button id="bBag">🎒 Bag &amp; Painter</button>
-  <button id="bTalk">💬 Talk</button><button id="bQuests">📜 Quests</button><button id="bElder">Elder</button><button id="bBoard">Board</button><button id="bRep">Rep</button><button id="bLore">🃏 Lore</button><button id="bMem">💛 Memory</button><button id="bPersona">🪪 Persona</button><button id="bBeat">🥁 Beat</button><button id="bBlue">🟦 Blue room</button>
+  <button id="bTalk">💬 Talk</button><button id="bQuests">📜 Quests</button><button id="bElder">Elder</button><button id="bBoard">Board</button><button id="bRep">Rep</button><button id="bBug">Bug box</button><button id="bLore">🃏 Lore</button><button id="bMem">💛 Memory</button><button id="bPersona">🪪 Persona</button><button id="bBeat">🥁 Beat</button><button id="bBlue">🟦 Blue room</button>
   <button id="bGlobe">🌍 Globe</button><button id="bFlagship">🚀 Star Seed</button><button id="bNewWorld">New World / Reset</button><button id="bLook" type="button">☀ Look</button><label id="brightLab">Bright <input id="bright" type="range" min="70" max="150" value="100" aria-label="Brightness"></label><button id="bTablet">🪨 Tablet</button><button id="bCull" type="button">👁 Cull</button><button id="bHelp">❔ How to play</button><button id="bReset">↺ Reset</button><button id="bForget">Forget everything</button>
 </div>
 
@@ -268,6 +268,7 @@ body.phone #turnHint button{min-height:48px;min-width:48px}
 
 <div class="panel" id="elderP"><h3>Village elder <button data-close="elderP">✕</button></h3><div class="body" id="elderBody"></div></div>
 <div class="panel" id="boardP"><h3>Guild board <button data-close="boardP">✕</button></h3><div class="body" id="boardBody"></div></div>
+<div class="panel" id="bugP"><h3>Bug &amp; Suggestion Box <button data-close="bugP">✕</button></h3><div class="body" id="bugBody"></div></div>
 <div class="panel" id="repP"><h3>Regard <button data-close="repP">✕</button></h3><div class="body" id="repBody"></div></div>
 <div class="panel" id="seedP"><h3>🌍 World Seed · the planet <button data-close="seedP">✕</button></h3><div class="body" id="seedBody"></div></div>
 <div class="panel" id="tabletP"><h3>🪨 Obsidian Tablet <button data-close="tabletP">✕</button></h3><div class="body" id="tabletBody"></div></div>
@@ -385,6 +386,9 @@ body.phone #turnHint button{min-height:48px;min-width:48px}
 <script src="js/persona-engine.js"></script>
 <script src="js/flagship.js"></script>
 <script src="js/npcbots.js"></script>
+<script src="js/track.js"></script>
+<script src="js/bugbox.js"></script>
+<script src="js/theft.js"></script>
 <script src="js/seedfall.js"></script>
 <script src="js/game.js"></script>
 </body>

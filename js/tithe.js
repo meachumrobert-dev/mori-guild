@@ -21,7 +21,9 @@ function heavy(town){
 }
 function apply(town){
   const bill=due(town);
-  const coin=Math.min(town.coin||0, bill.coin);
+  const purse=Math.max(0, town.coin||0);
+  const reserve=Math.min(purse, Math.max(24, Math.round(purse*0.35)));
+  const coin=Math.min(Math.max(0, purse-reserve), bill.coin);
   town.coin=Math.round(((town.coin||0)-coin)*100)/100;
   const goods={};
   for(const k in bill.goods){

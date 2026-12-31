@@ -38,7 +38,7 @@ function shift(rep, layer, id, delta, day){
 }
 function priceMul(rep, cityId){
   const n=(rep.city&&rep.city[cityId])||0;
-  const m=1-n/200;
+  const m=1+n/200;
   return Math.max(0.85, Math.min(1.2, Math.round(m*100)/100));
 }
 function questOpen(rep, need){

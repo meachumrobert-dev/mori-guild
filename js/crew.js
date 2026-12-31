@@ -11,7 +11,7 @@ const ROLES={
 const AGGRO={aggressive:14, defensive:6, passive:0};
 const STANCES=['aggressive','defensive','passive'];
 const BLESS_RANGE=12;
-const CATCH=8;
+const CATCH=6;
 const STUCK=3;
 function roleOf(mate){
   const n=String(mate.role||mate.name||'').toLowerCase();
@@ -53,6 +53,37 @@ function pace(base, behind){
   if(d>6) return Math.max(base, 8.2);
   if(d>4) return Math.max(base, 6.4);
   return base;
+}
+function routeFull(canWalk, x, z, tx, tz){
+  if(typeof canWalk!=='function') return null;
+  const tile=2;
+  const cell=(px,pz)=>[Math.floor(px/tile), Math.floor(pz/tile)];
+  const key=(a,b)=>a+','+b;
+  const [sx,sz]=cell(x,z), [gx,gz]=cell(tx,tz);
+  if(sx===gx&&sz===gz) return [{x:tx, z:tz}];
+  const q=[[sx,sz]], prev=new Map();
+  prev.set(key(sx,sz), null);
+  const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  let found=null, guard=0;
+  while(q.length&&guard++<900){
+    const cur=q.shift();
+    if(cur[0]===gx&&cur[1]===gz){ found=cur; break; }
+    for(let i=0;i<dirs.length;i++){
+      const nx=cur[0]+dirs[i][0], nz=cur[1]+dirs[i][1], k=key(nx,nz);
+      if(prev.has(k)) continue;
+      const wx=(nx+0.5)*tile, wz=(nz+0.5)*tile;
+      if(!canWalk(wx, wz)) continue;
+      prev.set(k, cur);
+      q.push([nx,nz]);
+    }
+  }
+  if(!found) return null;
+  const chain=[];
+  let step=found;
+  while(step){ chain.push({x:(step[0]+0.5)*tile, z:(step[1]+0.5)*tile}); step=prev.get(key(step[0],step[1])); }
+  chain.reverse();
+  chain.push({x:tx, z:tz});
+  return chain;
 }
 function route(canWalk, x, z, tx, tz){
   if(typeof canWalk!=='function') return null;
@@ -280,6 +311,6 @@ function order(mate, ctx){
   const side=(mate.slot||0)%2?1:-1;
   return {act:'flank', foe:best.id, x:best.x+side*1.4, z:best.z+side*0.4};
 }
-root.CREW={ROLES, STANCES, AGGRO, BLESS_RANGE, CATCH, STUCK, roleOf, walk, pace, route, shouldRegroup, followSlot, closeGap, tick, order, star:['roleplay']};
+root.CREW={ROLES, STANCES, AGGRO, BLESS_RANGE, CATCH, STUCK, roleOf, walk, pace, route, routeFull, shouldRegroup, followSlot, closeGap, tick, order, star:['roleplay']};
 if(typeof module!=='undefined'&&module.exports) module.exports=root.CREW;
 })(typeof window!=='undefined'?window:globalThis);

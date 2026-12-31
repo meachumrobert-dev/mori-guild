@@ -507,7 +507,18 @@ function tick(dt){
     live.moon.rotateY(m.libLon||0); live.moon.rotateX(m.libLat||0);
   }
 }
-function leave(){ live=null; }
+function disposeTree(obj){
+  if(!obj) return;
+  obj.traverse(o=>{
+    if(o.geometry&&o.geometry.dispose) o.geometry.dispose();
+    const mats=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
+    mats.forEach(m=>{ if(!m) return; if(m.map&&m.map.dispose) m.map.dispose(); if(m.dispose) m.dispose(); });
+  });
+}
+function leave(){
+  if(live&&live.scene) disposeTree(live.scene);
+  live=null;
+}
 function current(){ return live; }
 
 root.FLAGSHIP={TRUE, SCALE, PAINTS, DEFENSE, dims, barrels, torque, decks, fresh, setPaint, setFlames, combatRoll, setDefense, deployCollector, deployElevator, sampleSoil, ricochet, packScan, viewHud, buildScene, applyView, cameraFor, enter, setView, tick, leave, current};

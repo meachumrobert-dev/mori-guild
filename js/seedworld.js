@@ -459,7 +459,8 @@ function buildSite(){
     F.colliders.boxes.push({x:bx, z:bz-1.2, hw:5.5, hd:4.2, yaw:0, name:'barrow'}); F.targets.push({x:bx,z:bz+8,r:3.4,label:'🕳 Enter the '+nm+' (danger +'+lv+')',kind:'dungeon',name:nm,lvl:lv}); F.barrow={x:bx,z:bz+9}; }
   if(st>=2&&!F.guild&&window.THREAT){ const over=THREAT.overtier(P.seed, id, {tier:Math.min(4, st), biome:inf.biome, name:P.regionName(id)}); if(over){ const ox=A.x+70, oz=A.z-60; F.flats.push({x:ox,z:oz,r0:6,r1:14,h:rawH(ox,oz).h});
     const g=new T.Group(); g.position.set(ox,heightAt(ox,oz),oz); siteRoot.add(g); mk(new T.SphereGeometry(5,10,6,0,Math.PI*2,0,Math.PI/2),M('#4a1830'),0,-0.6,0,g).scale.y=0.5;
-    F.targets.push({x:ox,z:oz+6,r:4.4,label:'🕳 Close the '+over.name+' (danger +'+(over.level)+')',kind:'dungeon',name:over.name,lvl:over.level,over:true,prio:100}); F.overtier=over; F.riftGate=Math.atan2(oz-A.z, ox-A.x); } }
+    const riftName=String(over.name||'rift').replace(/^the\s+/i,'');
+    F.targets.push({x:ox,z:oz+6,r:4.4,label:'🕳 Close the '+riftName+' (danger +'+(over.level)+')',kind:'dungeon',name:over.name,lvl:over.level,over:true,prio:100}); F.overtier=over; F.riftGate=Math.atan2(oz-A.z, ox-A.x); } }
   // villages: plots, a haul path, and a field sited by a water probe — not a flow model
   const mains=F.roads.slice();
   if(st>=3&&window.GROUNDED){
@@ -567,8 +568,17 @@ function setFrame(id, guild){
   if(coastal){ try{ const land=findLand(F.A.x, F.A.z); F.A.x=land.x; F.A.z=land.z; const landL=findLand(F.L.x, F.L.z); F.L.x=landL.x; F.L.z=landL.z; }catch(err){ F.siteError=String(err&&err.message||err); } }
   if(F.stage>0&&inf.isLand&&F.stage>=3){ const floor=window.TOWNBASE?TOWNBASE.townFloor(rawH(F.A.x,F.A.z).h, F.highTide):rawH(F.A.x,F.A.z).h; F.flats.push({x:F.A.x,z:F.A.z,r0:F.stage>=4?28:10,r1:F.stage>=4?62:18,h:floor}); }
   if(F.seaY!=null&&inf.isLand&&F.stage>=3){ const floor=rawH(F.A.x,F.A.z).h; if(floor<F.seaY+1.35){ F.seaY=floor-1.8; F.highTide=F.seaY+0.45; } }
+  if(coastal&&F.seaY!=null&&inf.isLand){
+    let low=1e9;
+    for(let r=20;r<=400;r+=20) for(let k=0;k<16;k++){ const a=k/16*Math.PI*2; low=Math.min(low, rawH(Math.cos(a)*r, Math.sin(a)*r).h); }
+    const floor=rawH(F.A.x,F.A.z).h;
+    if(low>F.seaY+0.4) F.seaY=Math.min(floor-1.6, low-0.3);
+    if(low<floor-0.35) F.seaY=Math.max(F.seaY, Math.min(floor-1.45, low+0.22));
+    if(floor<F.seaY+1.35) F.seaY=floor-1.6;
+    F.highTide=window.GRAVITY?GRAVITY.highTide(F.seaY, opt.clock?opt.clock():40, P.seed):F.seaY+0.5;
+  }
   if(!guild&&F.stage>0){ const floor=window.TOWNBASE?TOWNBASE.townFloor(Math.max(rawH(F.L.x,F.L.z).h, rawH(F.A.x,F.A.z).h), F.highTide):rawH(F.L.x,F.L.z).h; F.flats.push({x:F.L.x,z:F.L.z,r0:10,r1:28,h:floor}); }
-  if(water){ root.remove(water); water=null; }
+  if(water){ root.remove(water); if(water.geometry) water.geometry.dispose(); water=null; }
   if(F.seaY!=null){ water=new T.Mesh(new T.PlaneGeometry(1600,1600),new T.MeshLambertMaterial({color:'#2a6db5',transparent:true,opacity:0.82})); water.rotation.x=-Math.PI/2; water.position.y=F.seaY; water.userData.sw=true; root.add(water); }
   try{ buildSite(); }catch(err){ F.siteError=String(err&&err.message||err); }
   if(F.seaY!=null&&!F.guild){
