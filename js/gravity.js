@@ -165,6 +165,16 @@ function localSeaY(opt){
   const tiltLift=Math.sin(w.tilt)*Math.sin(w.precess)*0.35;
   return base+w.tide+g.lean+tiltLift;
 }
+function coastSeaY(opt){
+  opt=opt||{};
+  const w=wobble(opt.clock, opt.seed);
+  const floor=opt.floorHint!=null?opt.floorHint:0;
+  const shore=opt.shoreHint!=null?opt.shoreHint:floor;
+  let sea=Math.min(floor, shore)-1.6+(w.tide||0)*0.08;
+  if(opt.lowHint!=null) sea=Math.min(sea, opt.lowHint-0.28);
+  if(sea>floor-1.35) sea=floor-1.6;
+  return sea;
+}
 function highTide(seaY, clock, seed){
   const w=wobble(clock, seed);
   return (seaY==null?0:seaY)+Math.abs(w.tide)*0.15+0.35;
@@ -191,8 +201,7 @@ function settle(opt){
   if(!opt.guild && stage>0 && info && info.isLand===false){
     seaY=localSeaY(opt);
   } else if(coastal(info, e0) && !opt.guild && stage>0){
-    seaY=localSeaY(opt);
-    if(opt.shoreHint!=null && seaY>opt.shoreHint-0.2) seaY=Math.min(seaY, opt.shoreHint-1.6);
+    seaY=coastSeaY(opt);
     const floorHint=opt.floorHint;
     if(floorHint!=null && seaY>floorHint-1.2) seaY=floorHint-1.6;
   } else {
@@ -210,12 +219,13 @@ function dryFloor(rawH, high){
 function shorePoint(heightAt, seaY, from){
   from=from||{x:0,z:0};
   if(typeof heightAt!=='function'||seaY==null) return {x:from.x+22, z:from.z+8, found:false};
-  let best=null, bd=1e9;
-  for(let r=8;r<=90;r+=4){
-    for(let k=0;k<24;k++){
-      const a=k/24*Math.PI*2;
+  let best=null, bd=1e9, lowest=null, lowH=1e9;
+  for(let r=8;r<=400;r+=6){
+    for(let k=0;k<28;k++){
+      const a=k/28*Math.PI*2;
       const x=from.x+Math.cos(a)*r, z=from.z+Math.sin(a)*r;
       const h=heightAt(x,z);
+      if(h<lowH){ lowH=h; lowest={x,z,h,found:false}; }
       const wet=h<seaY+0.35, dry=h>=seaY+0.35;
       const h2=heightAt(x+Math.cos(a)*3, z+Math.sin(a)*3);
       if((wet&&h2>=seaY+0.2)||(dry&&h2<seaY+0.2)||Math.abs(h-seaY)<0.55){
@@ -225,7 +235,7 @@ function shorePoint(heightAt, seaY, from){
     }
     if(best) break;
   }
-  return best||{x:from.x+22, z:from.z+8, found:false};
+  return best||lowest||{x:from.x+22, z:from.z+8, found:false};
 }
 function navGrid(pos, clock, seed){
   pos=pos||{x:0,y:0,z:0};
@@ -259,7 +269,7 @@ function chart(clock){
 root.GRAVITY={
   TILT, TILT_DEG, TILT_DEG_SHORT, TIDE_AMP, EARTH_RADIUS_KM, MORI_RADIUS_KM, MORI_REGIONS, SOLAR_PULL,
   MOON, GALAXY, MILKY, STARS,
-  wobble, galacticPull, localSeaY, highTide, coastal, settle, dryFloor, shorePoint, navGrid, planetSeaElev,
+  wobble, galacticPull, localSeaY, coastSeaY, highTide, coastal, settle, dryFloor, shorePoint, navGrid, planetSeaElev,
   moonState, sunState, tideField, galaxyState, chart
 };
 if(typeof module!=='undefined'&&module.exports) module.exports=root.GRAVITY;

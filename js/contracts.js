@@ -34,9 +34,12 @@ function blank(o){
     lastDay:-1
   };
 }
-function handIn(c){
+function handIn(c, ctx){
   if(!c) return {ok:false, why:'no contract'};
-  if(c.stage==='player'){ c.stage='board'; c.done=1; return {ok:true, stage:'board', done:1}; }
+  ctx=ctx||{};
+  if(c.kind==='clear'&&!(ctx.cleared||c.cleared)) return {ok:false, why:'the road still has threats'};
+  if(c.kind==='recover'&&!ctx.item) return {ok:false, why:'bring the stolen item named on the poster'};
+  if(c.stage==='player'){ c.stage='board'; c.done=1; return {ok:true, stage:'board', done:1, reward:c.reward||8}; }
   if(c.stage==='board'){ c.done=(c.done||0)+1; if(c.done>=NEED){ c.stage='caravan'; c.group=Math.max(2, c.group||3); return {ok:true, stage:'caravan', done:c.done, group:c.group}; } return {ok:true, stage:'board', done:c.done}; }
   return {ok:false, why:'the caravan already keeps this job'};
 }
@@ -49,6 +52,7 @@ function due(c, day){
 function runCaravan(town, c, day){
   if(!due(c, day)) return {ok:false, why:'not due'};
   if((c.group|0)<2) return {ok:false, why:'caravans travel in groups'};
+  if(c.kind==='clear'||c.kind==='recover'||c.kind==='guard'){ c.lastDay=day; return {ok:true, group:c.group, watch:true}; }
   const have=(town.items&&town.items[c.item])||0;
   if(have<c.qty){ town.slow=(town.slow||0)+1; c.lastDay=day; return {ok:false, slow:town.slow, why:'the goods were not there'}; }
   town.items[c.item]=have-c.qty;
@@ -60,9 +64,9 @@ function collateral(rng){
   if(roll>=COLLATERAL_CAP) return null;
   return {chance:COLLATERAL_CAP, roll, note:'a crate split on the road. nobody was hurt. the town is a little less cheerful.'};
 }
-function board(contracts, specialty){
-  const kinds=FOCUS[specialty]||FOCUS.merchant;
-  return (contracts||[]).filter(c=>c.stage!=='player'&&kinds.indexOf(c.kind)>=0);
+function board(contracts, specialty, town){
+  const kinds=(FOCUS[specialty]||FOCUS.merchant).concat(['recover']);
+  return (contracts||[]).filter(c=>c.stage!=='player'&&kinds.indexOf(c.kind)>=0&&(!town||String(c.town)===String(town)));
 }
 function seedBoard(townId, specialty){
   const kind=(FOCUS[specialty]||FOCUS.merchant)[0];

@@ -29,6 +29,8 @@ const RDEF={
   deadfall:['Deadfall Branch','wood',0,0.01,2,20,{col:'#6b5236'}], oak_log:['Oak Log','wood',1,0.1,3,20,{col:'#7a5a34'}], yew_bough:['Yew Bough','wood',2,1,2,20,{col:'#9a4a2a'}], darkwood_log:['Darkwood Log','wood',3,10,1,20,{col:'#3a2a3a'}],
   rat_hide:['Dire Rat Hide','hide',0,0.2,0.5,20], rat_incisor:['Dire Rat Incisor','fang',0,0.1,0.1,50], wolf_pelt:['Wolf Pelt','hide',1,2,2,10], wolf_fang:['Wolf Fang','fang',1,0.5,0.1,50],
   lizard_hide:['Monitor Hide','hide',1,1.5,2,10], lizard_scales:['Monitor Scales','scales',1,1,0.5,50], beetle_chitin:['Fire Beetle Chitin','scales',0,0.3,1,20], fire_gland:['Fire Beetle Gland','ichor',1,1,0.2,20,{note:'glows for 1d6 days (SRD)'}],
+  centipede_shell:['Centipede Shell','scales',0,0.25,0.6,20], chitin_bit:['Chitin Bit','scales',0,0.15,0.4,20], hide_scrap:['Hide Scrap','hide',0,0.2,0.4,20], cloth_scrap:['Cloth Scrap','hide',0,0.1,0.2,20], odd_pelt:['Odd Pelt','hide',1,1,1,10],
+  reed_cane:['Reed-cane','herb',0,0.2,0.3,20], hearth_greens:['Hearth-greens','herb',0,0.2,0.2,20], seep_melon:['Seep-melon','herb',0,0.25,0.4,20], sun_grain:['Sun-grain','herb',0,0.15,0.2,20],
   ember_core:['Ember Core','ichor',1,1,0.2,20], cinder:['Cinder','stone',0,0.2,0.2,20],
   bone_shards:['Bone Shards','bone',0,0.05,0.5,50], grave_bone:['Grave Bone','bone',1,0.3,1,20], grave_dust:['Grave Dust','bone',2,3,0.1,50], ooze_ichor:['Gray Ooze Ichor','ichor',2,5,0.5,20,{note:'acidic'}],
   fiend_ichor:['Fiendish Ichor','ichor',3,15,0.2,20], celestial_ichor:['Celestial Ichor','ichor',3,15,0.2,20], fiend_horn:['Half-Fiend Horn','fang',3,20,0.5,10],
@@ -77,10 +79,10 @@ const PARTS={ direrat:[['rat_hide',1,2],['rat_incisor',0,1]], wolf:[['wolf_pelt'
   shambler:[['deadfall',1,2],['willow_bark',0,1]], tendriculos:[['deadfall',2,3],['darkwood_log',0,1]],
   goblin:[['goblin_ear',1,1],['rat_hide',0,1]], hobgoblin:[['goblin_ear',1,2],['wolf_fang',0,1]], bugbear:[['bear_hide',1,1],['bone',0,1]],
   worg:[['worg_fang',1,2],['wolf_pelt',1,1]], hobcaptain:[['goblin_ear',1,2],['worg_fang',0,1]],
-  centipede:[['beetle_chitin',1,1]], gelcube:[['ooze_ichor',1,2]], ochrejelly:[['ooze_ichor',1,2]], blackpudding:[['ooze_ichor',2,3]],
+  centipede:[['centipede_shell',1,1]], gelcube:[['ooze_ichor',1,2]], ochrejelly:[['ooze_ichor',1,2]], blackpudding:[['ooze_ichor',2,3]],
   troll:[['troll_blood',1,2],['giant_hide',1,1],['bone',1,1]],
-  _animal:[['boar_hide',1,1]], _undead:[['bone_shards',1,3],['grave_dust',0,1]], _ooze:[['ooze_ichor',1,1]], _vermin:[['beetle_chitin',1,1]],
-  _humanoid:[['goblin_ear',1,1]], _elemental:[['ember_core',1,1]], _plant:[['deadfall',1,2]], _magical:[['owlbear_pelt',1,1]], _giant:[['giant_hide',1,1],['troll_blood',0,1]] };
+  _animal:[['hide_scrap',1,1]], _undead:[['bone_shards',1,3],['grave_dust',0,1]], _ooze:[['ooze_ichor',1,1]], _vermin:[['chitin_bit',1,1]],
+  _humanoid:[['cloth_scrap',1,1]], _elemental:[['ember_core',1,1]], _plant:[['deadfall',1,2]], _magical:[['odd_pelt',1,1]], _giant:[['giant_hide',1,1],['troll_blood',0,1]] };
 const TPL_PART={fiendish:'fiend_ichor', celestial:'celestial_ichor', halffiend:'fiend_horn', skeleton:'bone_shards', zombie:'grave_bone', undead:'grave_dust'};
 
 let X=null; const CELL=26; const cells=new Map(); let nodes=[]; let crit=[]; const carc=[]; let lastPC=null, scanT=0, regionKey=null, dirty=true, warmT=0, depT=0;
@@ -261,7 +263,7 @@ function harvestVerb(m){
   if(t==='ooze') return 'Scoop the ';
   return 'Skin the ';
 }
-function skinLine(names){ const list=(names||[]).filter(Boolean); return list.length?' · 🔪 Skin the carcass (E): '+list.join(', '):''; }
+function skinLine(names, mob){ const list=(names||[]).filter(Boolean); if(!list.length) return ''; const verb=harvestVerb(mob||{}).replace(/ the $/,''); return ' · 🔪 '+verb+' (E): '+list.join(', '); }
 function partsFor(m){ const base=PARTS[m.kind]||PARTS['_'+m.type]||PARTS._animal; const out=base.map(([id,a,b])=>[id,a+Math.floor(Math.random()*(b-a+1))]);
   if(m.tmpl&&TPL_PART[m.tmpl]) out.push([TPL_PART[m.tmpl],1]); if(m.boss) out.forEach(o=>o[1]+=1); return out.filter(o=>o[1]>0); }
 function clearDungeon(){ for(let i=carc.length-1;i>=0;i--) if(carc[i].inDun) carc.splice(i,1); }
@@ -418,7 +420,7 @@ function consumers(){
   if(window.HERBAL){ Object.keys(HERBAL.HERBS).forEach(mark); Object.keys(HERBAL.MYTHIC).forEach(mark);
     Object.keys(HERBAL.BLENDS).forEach(k=>{ const b=HERBAL.BLENDS[k]; Object.keys(b.need||{}).forEach(id=>mark(id.replace(/^r:/,''))); Object.keys(b.mythNeed||{}).forEach(id=>mark(id.replace(/^r:/,''))); }); }
   if(window.LUMBER){ Object.keys(LUMBER.SPECIES).forEach(sid=>{ mark(LUMBER.SPECIES[sid].log); LUMBER.ORDER.forEach(st=>{ if(st!=='log') mark(sid+'_'+st); }); }); }
-  ['herbs','ore','timber','iron','fieldstone','oak_beam','scraped_hide','trail_leather','charcoal','resin','oil'].forEach(mark);
+  ['herbs','ore','timber','iron','fieldstone','oak_beam','scraped_hide','trail_leather','charcoal','resin','oil','centipede_shell','chitin_bit','hide_scrap','cloth_scrap','odd_pelt','reed_cane','hearth_greens','seep_melon','sun_grain'].forEach(mark);
   return used;
 }
 function sources(){
@@ -430,7 +432,7 @@ function sources(){
   Object.keys(WOODS).forEach(b=>WOODS[b].forEach(mark));
   Object.keys(PARTS).forEach(k=>PARTS[k].forEach(p=>mark(p[0])));
   Object.keys(TPL_PART).forEach(k=>mark(TPL_PART[k]));
-  ['royal_honey','alcohol_base','charcoal','resin','oil','black_powder','greek_fire','yew_stave'].forEach(mark);
+  ['royal_honey','alcohol_base','charcoal','resin','oil','black_powder','greek_fire','yew_stave','centipede_shell','chitin_bit','hide_scrap','cloth_scrap','odd_pelt','reed_cane','hearth_greens','seep_melon','sun_grain'].forEach(mark);
   return src;
 }
 function audit(){

@@ -67,6 +67,12 @@ function migrate(save, raw){
   if(!save.spentHives||typeof save.spentHives!=='object') save.spentHives={};
   if(!save.towns||typeof save.towns!=='object') save.towns={};
   if(!save.flagship||typeof save.flagship!=='object') save.flagship={paint:'seed', roll:0, samples:[]};
+  if(!save.helpCd||typeof save.helpCd!=='object') save.helpCd={};
+  if(!save.bots||typeof save.bots!=='object') save.bots={};
+  if(!save.bugbox||typeof save.bugbox!=='object') save.bugbox={v:1, notes:[]};
+  if(!save.track||typeof save.track!=='object') save.track={v:1, items:{}, issued:{}, ground:{}, barrels:{}, bots:{}, heat:{}, memory:[], posters:[], fenced:[], cred:100};
+  if(root.TRACK) root.TRACK.repairIds(save);
+  if(root.LIFECYCLE&&LIFECYCLE.wearFix) LIFECYCLE.wearFix(save.inv);
   if(save.idleBuild&&save.idleBuild.finishedTold==null) save.idleBuild.finishedTold=false;
   oneCloak(save.inv);
   (save.inv||[]).forEach(it=>{ if(!it) return; const f=it.fx||{}; if(/cure light wounds/i.test(it.name||'')&&f.regen&&!f.heal){ it.fx={heal:'1d8+1'}; it.value=50; it.kind='potion'; it.cat=it.cat||'Potion'; } });

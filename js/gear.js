@@ -47,12 +47,10 @@ function confirmCrit(threatRoll, threat, confirmRoll, bonus, ac){
 }
 function slotOf(it){
   if(!it) return null;
-  if(it.slot) return it.slot;
   const n=String(it.name||'').toLowerCase();
   if(it.kind==='wand'||it.kind==='rod'||it.kind==='staff'||it.kind==='trinket'||it.kind==='letter'||it.kind==='quest'||it.kind==='tablet'||it.kind==='potion'||it.kind==='scroll'||it.kind==='thrown'||it.kind==='bandage'||it.kind==='salve') return null;
   if(it.kind==='weapon') return weaponOf(it.name).ranged?'ranged':'main';
   if(it.kind==='ring'||/\bring of force shield\b/.test(n)||(/\bring\b/.test(n)&&it.kind!=='shield')) return 'ring';
-  if(it.kind==='shield'||(/\bshield\b/.test(n)&&!/\bring\b/.test(n))) return 'off';
   if(/\b(helm|hat|crown|circlet)\b/.test(n)) return 'head';
   if(/\b(goggles?|lenses|lens)\b/.test(n)||/\beyes of\b/.test(n)) return 'eyes';
   if(/\b(amulet|necklace|periapt)\b/.test(n)) return 'neck';
@@ -63,7 +61,9 @@ function slotOf(it){
   if(/\b(boots?|shoes?)\b/.test(n)||it.kind==='boots') return 'feet';
   if(/\b(vest|robe)\b/.test(n)) return 'torso';
   if(it.kind==='armor'||/\b(armor|mail|breastplate|chain shirt|leather armor|hide armor|scale mail)\b/.test(n)) return 'body';
-  return it.slot||null;
+  if(it.kind==='shield'||(/\bshield\b/.test(n)&&!/\bring\b/.test(n)&&!/cloak|hat|boots|amulet|gauntlet|glove/.test(n))) return 'off';
+  if(it.slot && it.slot!=='off') return it.slot;
+  return it.slot==='off'&&it.kind==='shield'?'off':null;
 }
 function wornRings(inv){
   return (inv||[]).filter(i=>i&&i.equipped&&slotOf(i)==='ring');

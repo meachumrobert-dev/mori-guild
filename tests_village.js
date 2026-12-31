@@ -82,7 +82,7 @@ ok(REP.shift(rep,'city','9',5,1).applied===0, 'the same day cannot add more');
 ok(REP.shift(rep,'personal','pell',3,1).applied===3, 'another person is a separate cap');
 ok(REP.shift(rep,'city','9',REP.DAY_CAP,2).applied===REP.DAY_CAP, 'the next day the cap opens again');
 const mul=REP.priceMul(rep,'9');
-ok(mul>=0.85&&mul<=1.2&&mul<1, 'city regard eases prices inside a cap ('+mul+')');
+ok(mul>=0.85&&mul<=1.2&&mul>1, 'friendly city regard pays the seller more, inside a cap ('+mul+')');
 ok(REP.questOpen(rep,{city:{id:'9',min:100}})===false, 'a cold city does not offer the high quest');
 ok(REP.questOpen(rep,{city:{id:'9',min:REP.DAY_CAP}})===true, 'enough regard opens the quest');
 
