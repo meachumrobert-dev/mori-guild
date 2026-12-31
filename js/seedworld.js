@@ -322,7 +322,8 @@ function frameHouse(plot, biome, thatch){ const h=heightAt(plot.x,plot.z); const
   mk(new T.BoxGeometry((plot.w||4)+0.5, depth, (plot.d||3.4)+0.5), TX('stone_block','#7a766c',1.2), 0, -depth/2+0.05, 0, g);
   const rnd=P.rngFor(P.seed,'hue',F.id,Math.round(plot.x),Math.round(plot.z));
   const WL=MTon?MT.list('buildings.walls',['#cdb48a']):['#cdb48a','#b9a07a','#d8cfbf','#a78462','#e2d6b8'];
-  const RL=thatch?['#c2a15a','#a8843a','#d8c27a']: (MTon?MT.list('buildings.roofs',['#8a3b26']):['#8a3b26','#5a4a3a','#3d5a6b','#6b3a5a','#7a6a2a']);
+  const snow=/snow|tundra|taiga/.test(biome||'');
+  const RL=thatch?['#c2a15a','#a8843a','#d8c27a']: snow?['#c8b48a','#b8a070','#d8c8a0','#a89068']: (MTon?MT.list('buildings.roofs',['#8a3b26']):['#8a3b26','#5a4a3a','#3d5a6b','#6b3a5a','#7a6a2a']);
   const wall=WL[Math.floor(rnd()*WL.length)], roofC=RL[Math.floor(rnd()*RL.length)];
   const pitch=window.GROUNDED?GROUNDED.pitchFor(biome,rnd()).rad:34*Math.PI/180;
   const spec=GROUNDED.cottageFrame({w:plot.w, d:plot.d, wallH:plot.wallH||2.5, pitch, overhang:0.4, doorW:plot.role==='work'?1.15:0.95});
@@ -485,7 +486,10 @@ function buildSite(){
         });
       });
     }
-    plan.farms.forEach(layFarm);
+    plan.farms.forEach(f=>{
+      layFarm(f);
+      F.flats.push({x:f.x, z:f.z, r0:Math.max(f.w,f.d)*0.42, r1:Math.max(f.w,f.d)*0.72, h:heightAt(f.x,f.z)});
+    });
     if(prof.beast==='brush-kin'){ const bx=plan.civic.x+22, bz=plan.civic.z-16; frameHouse({x:bx,z:bz,yaw:0.4,w:3.2,d:2.8,wallH:2.2,role:'camp'}, inf.biome, true);
       F.targets.push({x:bx,z:bz+2,r:3,label:'brush-kin camp',kind:'camp'}); }
     mk(new T.CylinderGeometry(0.7,0.9,0.9,8),TX('stone_block','#8d8a80',1.2),plan.civic.x,heightAt(plan.civic.x,plan.civic.z)+0.45,plan.civic.z);
@@ -497,19 +501,23 @@ function buildSite(){
   }
   const lanes=F.roads.slice(mains.length);
   if(lanes.length&&window.ROADS){
-    const plotsNow=(F.settlement&&F.housePlots)||[];
-    let laneSegs=lanes;
+    const plotsNow=((F.settlement&&F.housePlots)||[]).concat(((F.settlement&&F.settlement.farms)||[]).map(f=>({x:f.x,z:f.z,w:f.w,d:f.d,yaw:f.yaw||0})));
+    let lines=window.TOWNBASE?TOWNBASE.stitch(lanes):lanes.map(s=>[{x:s[0],z:s[1]},{x:s[2],z:s[3]}]);
     if(window.TOWNBASE){
-      const lines=TOWNBASE.stitch(lanes).map(pts=>{
-        let sm=TOWNBASE.smoothPolyline(pts, 2);
-        sm=TOWNBASE.avoidPlots(sm, plotsNow, 2.8);
+      lines=lines.map(pts=>{
+        let sm=TOWNBASE.smoothPolyline(pts, 3);
+        sm=TOWNBASE.avoidPlots(sm, plotsNow, 3.1);
         return sm;
       });
-      laneSegs=[];
-      lines.forEach(pts=>{ for(let i=1;i<pts.length;i++) laneSegs.push([pts[i-1].x, pts[i-1].z, pts[i].x, pts[i].z]); });
     }
-    const built=ROADS.build(laneSegs, heightAt, {step:8, cap:36, sway:3, gap:100, smooth:true, plots:plotsNow, seaY:F.seaY, roadSeed:roadSeed+'|lane|'+id, bridgeSeed:bridgeSeed+'|lane|'+id, id:(s,i)=>'lane-'+id+'-'+i});
-    built.meshes.forEach(spec=>{ if(spec.kind==='ribbon'){ const rib=roadRibbon(spec); if(rib) siteRoot.add(rib); } });
+    const built=ROADS.buildPoly?ROADS.buildPoly(lines, heightAt, {step:3.2, gap:100, smooth:true, plots:plotsNow, seaY:F.seaY, half:1.15, id:(s,i)=>'lane-'+id+'-'+i}):ROADS.build(lanes, heightAt, {step:6, cap:48, sway:0, gap:100, smooth:true, plots:plotsNow, seaY:F.seaY, roadSeed:roadSeed+'|lane|'+id, bridgeSeed:bridgeSeed+'|lane|'+id, id:(s,i)=>'lane-'+id+'-'+i});
+    built.meshes.forEach(spec=>{
+      if(spec.kind==='ribbon'){
+        const rib=roadRibbon(spec); if(rib) siteRoot.add(rib);
+        if(spec.points) F.gradeLines.push({pts:spec.points});
+        (spec.points||[]).forEach((p,k)=>{ if(!k) return; const a=spec.points[k-1]; F.curve.push([a.x,a.z,p.x,p.z]); });
+      }
+    });
     F.roadEnds=window.TOWNBASE?TOWNBASE.seededLayout(P.seed, id, A, F.roads):null;
   }
   // city-state
@@ -526,6 +534,7 @@ function buildSite(){
     // keep
     const kp=new T.Group(); kp.position.set(A.x,h0,A.z-10); siteRoot.add(kp); kp.userData.card={cell:cs.gov==='clan'?7:5, w:20, h:21, big:true}; F.keep=kp;
     mk(new T.BoxGeometry(16,1.2,14), dark, 0, 0.2, 0, kp);
+    kp.userData.noCull=true; kp.userData.frame=true;
     mk(new T.BoxGeometry(14,12,12),stone,0,6,0,kp); [[-7,-6],[7,-6],[-7,6],[7,6]].forEach(([x,z])=>{ mk(new T.CylinderGeometry(2,2.2,16,8),dark,x,8,z,kp); mk(new T.ConeGeometry(2.7,4,8),M(cs.banner[0]),x,18,z,kp); });
     mk(new T.BoxGeometry(3,5,0.4),TX('wood_planks','#3a2a1a',1.5),0,2.5,6.1,kp);
     const bm=new T.MeshLambertMaterial({map:bannerTex(cs), side:T.DoubleSide}); [[-4.2],[4.2]].forEach(([x])=>{ const b=mk(new T.PlaneGeometry(2.6,4.2),bm,x,8,6.15,kp); });

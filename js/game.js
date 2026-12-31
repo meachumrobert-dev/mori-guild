@@ -348,7 +348,7 @@ function advanceRegion(id, quiet){ if(!seedable(id)) return false; const st=stag
     else log('🌱 Mori programmed '+inf.name+': '+STAGES[st]+(st===1?' ('+PL.BIOMES[inf.biome].name+')':'')+'. '+programmedCount()+'/'+PL.COUNT+' regions are real now.'); }
   if(id===curRegion()) refreshFrame(); if(globeOpen) { SW.globe.refresh(); renderSeedPanel(); } else globeDirty=true; return true; }
 let globeDirty=true, globeOpen=false;
-function refreshFrame(){ SW.setFrame(curRegion(), atGuild()); SW.update(player.pos.x,player.pos.z,999); }
+function refreshFrame(){ SW.setFrame(curRegion(), atGuild()); SW.update(player.pos.x,player.pos.z,999); if(typeof spawnTownBots==='function') spawnTownBots(); }
 function needOf(j){ return j.kind==='brew'?BREWS[j.what].need:j.kind==='forge'?FORGES[j.what].need:j.kind==='build'?W.STRUCTS[j.what].cost:{}; }
 function queueJob(kind, what, front){ if(kind==='seed'&&(jobs.some(j=>j.kind==='seed'&&+j.what===+what)||(curJob&&curJob.kind==='seed'&&+curJob.what===+what))){ log('Mori already has that region in her seed queue.'); return null; } const j={kind, what, id:S.nid++}; if(front) jobs.unshift(j); else jobs.push(j); renderJobs(); return j; }
 function haveOf(k){ if(k==='iron'){ const r=S.reag||{}; return (r.iron_ore||0)+(r.bog_iron_ore||0); } if(k.startsWith('r:')||k.startsWith('f:')) return GATHERING.count(k); return (S[k]||0)+(k==='herbs'||k==='ore'||k==='timber'?GATHERING.stand(k):0); } // v3.4: reagents stand in for the old generic counters
@@ -1715,7 +1715,12 @@ function travelTo(id, quiet){ if(mode==='dungeon'||crOpen) return; id=+id; tfFin
   if(atGuild()) flushMori();
   closeGlobe(); save(); GATHERING.reset&&GATHERING.reset();
   if(!quiet&&!atGuild()) setTimeout(()=>{ if(curRegion()!==id) return; if(CLAN.isSister(id)) addChat('mo','this is havenwall. the purple stuff is the coilblight. '+CLAN.pct()+'% of the ground. press E on it to purge, or ask me to cleanse!'); else if(CLAN.isClan(id)) addChat('mo','gravenmoor! the demon clan lives here. legion is the smoke. be polite to the death of earth if you see it.'); else { const g=GATHERING.suggest(); if(g) addChat('mo',g); } },2600); }
-function refreshFrameAt(){ SW.setFrame(curRegion(), atGuild()); SW.update(player.pos.x,player.pos.z,999); }
+function spawnTownBots(){
+  if(!window.NPCBOTS) return;
+  if(mode!=='world'||atGuild()||stageOf(curRegion())<3){ NPCBOTS.leave(); return; }
+  NPCBOTS.enter({THREE:T, scene:SW.siteRoot||scene, frame:SW.F, seed:S.seed, region:curRegion(), heightAt:(x,z)=>SW.heightAt(x,z), count:8});
+}
+function refreshFrameAt(){ SW.setFrame(curRegion(), atGuild()); SW.update(player.pos.x,player.pos.z,999); spawnTownBots(); }
 function openGlobe(){ if(crOpen||mode==='dungeon') return; closeModal(); document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open'));
   if(!SW.globe.G.mesh){ SW.globe.build(); globeDirty=false; } else if(globeDirty){ SW.globe.refresh(); globeDirty=false; }
   globeOpen=true; document.body.classList.add('globe'); if(SW.globe.G.sel<0) SW.globe.select(curRegion()); SW.globe.focus(SW.globe.G.sel); renderSeedPanel(); $('seedP').classList.add('open'); }
@@ -1910,6 +1915,7 @@ function step(dt){ if(S.mode==='seedfall'&&S.ship&&window.SEEDFALL) SEEDFALL.tic
   updateMori(dt);
   if(window.SENSATION&&window.PERSONA_ENGINE){ if(!S.sense) S.sense=SENSATION.fresh(); if(!S.personaLive) S.personaLive=PERSONA_ENGINE.fresh('mori'); const moving=Math.hypot(player.pos.x-(S._px||player.pos.x), player.pos.z-(S._pz||player.pos.z))>0.01; S._px=player.pos.x; S._pz=player.pos.z; SENSATION.tick(S.sense, {exertion:moving?0.45:0.08, weather:dayNow<0.35?0.4:0.1, heal:S.hp<(stats().maxHp*0.5)?0:0.05, impact:0, pressure:mode==='dungeon'?0.4:0.1}, dt); PERSONA_ENGINE.tick(S.personaLive, S.sense, dt); }
   if(window.TOWNBASE&&mode==='world'&&!atGuild()){ const id=curRegion(); if(stageOf(id)>=3){ if(!S.towns) S.towns={}; if(!S.towns[id]) S.towns[id]=TOWNBASE.freshTown(id); TOWNBASE.gatherTick(S.towns[id], dt, PL.regionInfo(id).biome); } }
+  if(mode==='world'&&window.NPCBOTS) NPCBOTS.update(dt);
   if(mode==='flagship'&&window.FLAGSHIP) FLAGSHIP.tick(dt);
   nodes.forEach(n=>{ if(!n.ready&&!n.claimed&&n.regrow>0){ n.regrow-=dt; if(n.regrow<=0){ n.ready=true; n.crown.visible=true; n.stump.visible=false; if(n.label) n.label.visible=true; } } });
   nodes.forEach(n=>{ if(!n.label) return; const far=Math.hypot(n.x-player.pos.x, n.z-player.pos.z)>18; const menu=document.body.classList.contains('menu'); n.label.visible=!!(n.ready&&!far&&!menu); });
@@ -1938,6 +1944,18 @@ function render(day){ IMPOSTORS.setLight(0.32+0.68*day);
   if(mode==='world'&&window.DREADLORD&&DREADLORD.camera){ const dc=DREADLORD.camera(); if(dc){ dist=Math.max(dist, dc.dist); pitch=dc.pitch; } }
   camera.position.set(tgt.x+Math.sin(camYaw)*Math.cos(pitch)*dist, tgt.y+Math.sin(pitch)*dist, tgt.z+Math.cos(camYaw)*Math.cos(pitch)*dist);
   if(mode==='world'){ const gy=W.height(camera.position.x,camera.position.z)+0.6; if(camera.position.y<gy) camera.position.y=gy; }
+  if(mode==='world'&&SW.F){
+    (SW.F.housePlots||[]).forEach(p=>{
+      if(Math.hypot(camera.position.x-p.x, camera.position.z-p.z)<Math.max(p.w||4, p.d||3.4)*0.85){
+        const roofY=W.height(p.x,p.z)+4.6;
+        if(camera.position.y<roofY) camera.position.y=roofY;
+      }
+    });
+    if(SW.F.keep){
+      const kx=SW.F.A.x, kz=SW.F.A.z-10;
+      if(Math.hypot(camera.position.x-kx, camera.position.z-kz)<14) camera.position.y=Math.max(camera.position.y, W.height(kx,kz)+17);
+    }
+  }
   if(mode==='world'&&atGuild()&&window.WORLD&&WORLD.STATIONS){ const h=WORLD.STATIONS.hall; const near=Math.hypot(player.pos.x-(h.x+3.2), player.pos.z-(h.z-1.4))<6||Math.hypot(camera.position.x-h.x, camera.position.z-h.z)<8; if(near){ camPitch=Math.max(camPitch, 0.72); camera.position.y=Math.max(camera.position.y, (player.pos.y||0)+4.2); camera.lookAt(tgt); } }
   camera.lookAt(tgt);
   if(window.OCCLUSION&&mode==='world'){ OCCLUSION.update(scene, camera, {heightAt:(x,z)=>W.height(x,z), far:IS_TOUCH?120:200, budget:IS_TOUCH?12:20}); const rd=$('occRead'); if(rd){ rd.style.display=OCCLUSION.stats.debug?'block':'none'; if(OCCLUSION.stats.debug) rd.textContent='cull tested '+OCCLUSION.stats.tested+' · hidden '+OCCLUSION.stats.hidden+' · hill '+OCCLUSION.stats.hill+' · box '+OCCLUSION.stats.box+' · far '+OCCLUSION.stats.far; } }
@@ -2018,13 +2036,14 @@ function flagshipHud(on){
   if(!el){ el=document.createElement('div'); el.id='flagHud'; el.style.cssText='position:fixed;right:8px;top:120px;z-index:8;background:rgba(8,12,18,.88);border:1px solid #8ab4ff55;border-radius:12px;padding:8px;max-width:300px;font-size:12px'; document.body.appendChild(el); }
   const hud=FLAGSHIP.viewHud(S, S.clock);
   el.innerHTML='<b>Star Seed viewscreen</b><div>720° roll '+hud.deg720+' · zone '+hud.zone.join(',')+' · barrels '+hud.barrels+' · torque '+hud.torque+'</div>'+
-    '<div class="small">Galactic pull '+((hud.galactic&&hud.galactic.lean)||0).toFixed(3)+' · tide '+((hud.wobble&&hud.wobble.tide)||0).toFixed(2)+'</div>'+
+    '<div class="small">Galactic tilt '+(((hud.galaxy&&hud.galaxy.tiltDeg)||60.2))+'° · tide '+((hud.wobble&&hud.wobble.tide)||0).toFixed(2)+' · Moon '+(((hud.moon&&hud.moon.lock)||'1:1'))+' · solar ×'+(((hud.tides&&hud.tides.solarPull)||3))+'</div>'+
     '<div class="row" style="margin-top:6px"><button data-fv="exterior">Exterior</button><button data-fv="interior">Interior</button><button data-fv="bridge">Bridge</button></div>'+
-    '<div class="row"><button data-fp="seed">Seed paint</button><button data-fp="ember">Ember + flames</button><button data-fr="1">Combat roll</button></div>'+
+    '<div class="row"><button data-fp="seed">Seed paint</button><button data-fp="ember">Ember paint</button><button data-ff="1">Flames '+(hud.flames?'on':'off')+'</button><button data-fr="1">Combat roll</button></div>'+
     '<div class="row"><button data-fd="8">Digital Mori Pack</button><button data-fs="1">Launch away shuttle</button><button data-fl="1">Land / return</button></div>'+
     '<div class="small">Defense: '+FLAGSHIP.DEFENSE.map(d=>d.id+'. '+d.name).join(' · ')+'</div>';
   el.querySelectorAll('[data-fv]').forEach(b=>b.onclick=()=>{ FLAGSHIP.setView(b.dataset.fv, S); flagshipHud(true); });
   el.querySelectorAll('[data-fp]').forEach(b=>b.onclick=()=>{ FLAGSHIP.setPaint(S, b.dataset.fp); FLAGSHIP.leave(); FLAGSHIP.enter({THREE:T, S, renderer, camera, scene}); FLAGSHIP.setView(S.flagship.view||'exterior', S); flagshipHud(true); });
+  const flameBtn=el.querySelector('[data-ff]'); if(flameBtn) flameBtn.onclick=()=>{ FLAGSHIP.setFlames(S, !(S.flagship&&S.flagship.flames)); FLAGSHIP.leave(); FLAGSHIP.enter({THREE:T, S, renderer, camera, scene}); FLAGSHIP.setView(S.flagship.view||'exterior', S); flagshipHud(true); };
   el.querySelector('[data-fr]').onclick=()=>{ FLAGSHIP.combatRoll(S, 1); flagshipHud(true); };
   el.querySelector('[data-fd]').onclick=()=>{ FLAGSHIP.setDefense(S, 8, true); log('Digital Mori Pack armed. Collectors stay harvest-only.'); flagshipHud(true); };
   el.querySelector('[data-fs]').onclick=()=>{ FLAGSHIP.sampleSoil(S, curRegion()); log('Away shuttle launched. Soil sample logged. Adventure Guild work can continue on the ground.'); };
@@ -2091,5 +2110,5 @@ window.__g={ castSpellFx, placeStructure, get PLOTS(){return PLOTS;}, get guildR
   step:(sec,dt)=>{ dt=dt||0.05; for(let t=0;t<sec;t+=dt){ updateSky(dt); step(dt); } hud(); render(dayNow); }, queueJob, acceptSuggestion, openCreator, closeCreator, selectChar, enterDungeon, leaveDungeon, attack, openChest, benchUI, craftItem, lootRoll, rarity, charLevel, dollShop, outpostShop, goBlue, wakeMori, renderBar, useSlot,
   setCam:(y,p,d)=>{ camYaw=y; camPitch=p; camDist=d; }, setCr:(y,p,d,f)=>{ crYaw=y; crPitch=p; crDist=d; crFocus=f; }, teleport:(x,z)=>{ player.pos.set(x,0,z); }, CRAFT, save,
   SW, PL, get guildId(){ return guildId; }, stageOf, travelTo, openGlobe, closeGlobe, applySeed, advanceRegion, seedCandidate, programmedCount, renderSeedPanel, cityModal, get globeOpen(){ return globeOpen; }, makeSuggestion, delroth, TF, PERF, QUAL, applyQuality, perfLine, queueTF, tfSuggestion, sendChat:(v)=>{ $('chatIn').value=v; sendChat(); }, renderJobs, restAtCamp, startNow:(kind,what)=>{ if(curJob&&!curJob.plan){ if(curJob.target&&curJob.target.claimed){ curJob.target.ready=true; curJob.target.claimed=false; } curJob=null; mori.path=[]; } startJob({kind,what,id:S.nid++}); return curJob; }, dunRoomAt, armorInfo, get dunName(){ return dunName; }, renderer, scene, GA:GATHERING, IMP:IMPOSTORS, CLAN, TS, killMob, foeAttack, drink, renderBag, missing, spend, BREWS, FORGES, queueCleanse, get curRegion(){ return curRegion(); }, get dayNow(){ return dayNow; }, enterFlagship, leaveFlagship, applyItemFx, regionAct, takeHive,
-  NPCS, QUESTS, MORICHAT, MEMORY, LORE, DREADLORD, IDLEBUILD, TREASURY, HERBAL, STATIONS, openNpc, npcSay, endNpc, openMoriChat, get chatNpc(){ return chatNpc; }, get benchCfg(){ return benchCfg; }, set benchCfg(v){ benchCfg=v; }, benchFit, benchOrder, crafterCL, worldStats, VOICE, moriCtx, npcCoupon, chatSend:(v)=>sendChat(v), DAY, addItem, renderQuests, renderLore, renderMemory, renderPersona, playerPersona, chatEdit, chatRegen, chatPin, charLevelQ:()=>charLevel(), noteCivic, noteRoomClear, civicProfileFor, civicHTML, pickInteract, hud, dropBrokenJob };
+  NPCS, NPCBOTS:window.NPCBOTS, QUESTS, MORICHAT, MEMORY, LORE, DREADLORD, IDLEBUILD, TREASURY, HERBAL, STATIONS, openNpc, npcSay, endNpc, openMoriChat, get chatNpc(){ return chatNpc; }, get benchCfg(){ return benchCfg; }, set benchCfg(v){ benchCfg=v; }, benchFit, benchOrder, crafterCL, worldStats, VOICE, moriCtx, npcCoupon, chatSend:(v)=>sendChat(v), DAY, addItem, renderQuests, renderLore, renderMemory, renderPersona, playerPersona, chatEdit, chatRegen, chatPin, charLevelQ:()=>charLevel(), noteCivic, noteRoomClear, civicProfileFor, civicHTML, pickInteract, hud, dropBrokenJob, spawnTownBots };
 })();

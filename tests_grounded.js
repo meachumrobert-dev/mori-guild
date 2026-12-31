@@ -59,7 +59,7 @@ ok(a.farms.length>=1, 'grass near a well can grow a field');
 a.farms.forEach(f=>{
   ok(f.haul<=46 && f.waterM<=36, 'haul and water probe stay inside the caps');
   ok(G.farmSuit('grass', f.waterM, 36).ok, 'farm suit agrees');
-  ok(a.paths.some(seg=>Math.hypot(seg[0]-f.x,seg[1]-f.z)<0.2), 'the field has a haul path');
+  ok(a.paths.some(seg=>Math.hypot(seg[0]-f.x,seg[1]-f.z)<0.2||(f.door&&Math.hypot(seg[0]-f.door.x,seg[1]-f.door.z)<0.35)), 'the field has a haul path from the plot edge');
 });
 const dry=G.farmSuit('desert', 30, 26);
 ok(!dry.ok, 'desert far from water is not a field');

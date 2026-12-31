@@ -242,16 +242,16 @@ function planSettlement(ctx){
     const wm=waterMetres(x,z,local);
     const suit=farmSuit(ctx.biome||'grass', wm, reach);
     if(!suit.ok) continue;
-    const door={x,z};
+    fp.yaw=Math.atan2(civic.x-x, civic.z-z);
+    const door={x:x+Math.sin(fp.yaw)*(fp.d/2+0.8), z:z+Math.cos(fp.yaw)*(fp.d/2+0.8)};
     if(!walkable(door,civic,ctx,0.24)) continue;
     const haul=Math.hypot(x-civic.x,z-civic.z);
     if(haul>46) continue;
     const crop=cropFor(ctx.biome||'grass', suit.waterScore);
-    fp.yaw=Math.atan2(civic.x-x, civic.z-z);
     if(root.CURVES) fp.edge=root.CURVES.fieldEdge(fp.w, fp.d, 1.3);
-    farms.push(Object.assign(fp,{role:'farm',crop:crop.id,reagent:crop.reagent,waterM:+wm.toFixed(1),soil:suit.soil,score:+suit.score.toFixed(2),haul:+haul.toFixed(1)}));
-    if(root.CURVES) paths.push.apply(paths, root.CURVES.bow(x,z,civic.x,civic.z,3.2));
-    else paths.push([x,z,civic.x,civic.z]);
+    farms.push(Object.assign(fp,{role:'farm',crop:crop.id,reagent:crop.reagent,waterM:+wm.toFixed(1),soil:suit.soil,score:+suit.score.toFixed(2),haul:+haul.toFixed(1), door:door}));
+    if(root.CURVES) paths.push.apply(paths, root.CURVES.bow(door.x,door.z,civic.x,civic.z,2.4));
+    else paths.push([door.x,door.z,civic.x,civic.z]);
   }
   if(root.CURVES&&plots.length>2){
     const ring=plots.slice().sort((a,b)=>Math.atan2(a.z-civic.z,a.x-civic.x)-Math.atan2(b.z-civic.z,b.x-civic.x));
